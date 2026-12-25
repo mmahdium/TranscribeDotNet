@@ -1,0 +1,109 @@
+# TranscribeDotNet
+
+.NET 11 bindings for [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (v0.6.0 C ABI).
+
+The managed package exposes a small, typed API over the native `libtranscribe` library. Native binaries are not downloaded at runtime.
+
+## Status
+
+- Target: `net11.0`
+- Platform tested first: Linux x64 (Vulkan build)
+- v1 API: ASR model/session/run/batch/streaming + language ID session
+
+## Install (NuGet, future)
+
+```bash
+dotnet add package TranscribeDotNet
+```
+
+Native runtime packages will follow the standard .NET RID layout (for example `TranscribeDotNet.Runtime.LinuxX64.Vulkan`) and place binaries under:
+
+```text
+runtimes/linux-x64/native/
+  libtranscribe.so
+  libggml*.so
+  contract.json
+```
+
+You can also provide the native library yourself (see below).
+
+## Native library
+
+The loader resolves `libtranscribe` in this order:
+
+1. `TRANSCRIBE_LIBRARY` — full path to `libtranscribe.so` / `transcribe.dll` / `libtranscribe.dylib`
+2. `TRANSCRIBE_ARTIFACT_DIR` — directory containing `libtranscribe` and sibling `ggml` libs
+3. Normal .NET native probing (including `runtimes/<rid>/native/`)
+
+For local development with a transcribe.cpp release bundle:
+
+```bash
+export TRANSCRIBE_ARTIFACT_DIR=/path/to/transcribe-native-0.6.0-linux-x86_64-cpu-vulkan
+```
+
+## Usage
+
+```csharp
+using TranscribeDotNet;
+
+TranscribeRuntime.InitBackends(); // or InitBackends(artifactDir)
+
+using var model = Model.Load("/path/to/model.gguf");
+using var session = model.CreateSession();
+
+float[] pcm = /* 16 kHz mono float32 samples in [-1, 1] */;
+Transcript result = session.Run(pcm, new RunOptions
+{
+    Language = "en", // null = autodetect when supported
+});
+
+Console.WriteLine(result.Text);
+```
+
+Streaming:
+
+```csharp
+using var stream = session.BeginStream(new RunOptions(), new StreamOptions());
+stream.Feed(chunk1);
+stream.Feed(chunk2);
+stream.FinalizeStream();
+Console.WriteLine(stream.GetText().CommittedText);
+```
+
+Language ID (for a LANGID model):
+
+```csharp
+using var model = Model.Load("/path/to/lang-id-model.gguf");
+using var langId = model.CreateLangIdSession();
+var result = langId.Run(pcm);
+
+foreach (var c in result.Candidates.Take(5))
+    Console.WriteLine($"{c.Code}\t{c.Probability:F4}\t{c.Name}");
+```
+
+## Sample
+
+```bash
+dotnet run --project samples/TranscribeSample -- \
+  /path/to/model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native-linux-x86_64-cpu-vulkan
+```
+
+The sample reads WAV audio with `NAudio.Core` and resamples to 16 kHz mono before calling the library.
+
+## Build
+
+```bash
+dotnet build TranscribeDotNet.slnx -c Release
+```
+
+## Regenerate bindings
+
+Bindings are generated from the upstream `transcribe.cpp` headers with ClangSharpPInvokeGenerator:
+
+```bash
+./scripts/generate-bindings.sh /path/to/transcribe.cpp/include
+```
+
+## License
+
+MIT (same as transcribe.cpp). See [LICENSE](LICENSE).
