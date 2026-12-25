@@ -1,0 +1,232 @@
+using System.Runtime.InteropServices;
+using TranscribeDotNet.Native;
+
+namespace TranscribeDotNet;
+
+/// <summary>A loaded transcribe.cpp model.</summary>
+public sealed unsafe class Model : IDisposable
+{
+    private readonly object _gate = new();
+    private transcribe_model* _model;
+    private bool _streamLease;
+    private int _disposed;
+
+    private Model(transcribe_model* model)
+    {
+        _model = model;
+    }
+
+    internal transcribe_model* Handle
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            return _model;
+        }
+    }
+
+    internal object Gate => _gate;
+
+    /// <summary>Loads a model from a GGUF or supported .bin file.</summary>
+    public static Model Load(string path, ModelOptions? options = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        options ??= new ModelOptions();
+
+        var pathPtr = Interop.StringToUtf8(path);
+        try
+        {
+            transcribe_model_load_params p;
+            NativeMethods.transcribe_model_load_params_init(&p);
+            p.backend = (transcribe_backend_request)options.Backend;
+            p.no_mmap = (byte)(options.NoMmap ? 1 : 0);
+            p.metadata_only = (byte)(options.MetadataOnly ? 1 : 0);
+
+            transcribe_model* model = null;
+            var st = Interop.ToStatus(NativeMethods.transcribe_model_load_file((sbyte*)pathPtr, &p, &model));
+            Interop.Check(st, $"load model '{path}'");
+            if (model is null)
+                throw new TranscribeException(TranscribeStatus.Backend, $"load model '{path}' failed: native returned null.");
+            return new Model(model);
+        }
+        finally
+        {
+            Interop.FreeUtf8(pathPtr);
+        }
+    }
+
+    /// <summary>Roles served by this model.</summary>
+    public TranscribeRoles Roles
+    {
+        get { ThrowIfDisposed(); return (TranscribeRoles)NativeMethods.transcribe_model_roles(_model); }
+    }
+
+    /// <summary>Architecture name (e.g. "whisper").</summary>
+    public string Arch { get { ThrowIfDisposed(); return Interop.PtrToStringUTF8(NativeMethods.transcribe_model_arch_string(_model)); } }
+
+    /// <summary>Variant name (e.g. "large-v3-turbo"), may be empty.</summary>
+    public string Variant { get { ThrowIfDisposed(); return Interop.PtrToStringUTF8(NativeMethods.transcribe_model_variant_string(_model)); } }
+
+    /// <summary>Runtime backend bound to this model (e.g. "cpu", "vulkan").</summary>
+    public string BackendName { get { ThrowIfDisposed(); return Interop.PtrToStringUTF8(NativeMethods.transcribe_model_backend(_model)); } }
+
+    public bool Supports(TranscribeFeature feature)
+    {
+        ThrowIfDisposed();
+        return NativeMethods.transcribe_model_supports(_model, (transcribe_feature)feature) != 0;
+    }
+
+    public Capabilities GetCapabilities()
+    {
+        ThrowIfDisposed();
+        transcribe_capabilities caps;
+        NativeMethods.transcribe_capabilities_init(&caps);
+        var st = Interop.ToStatus(NativeMethods.transcribe_model_get_capabilities(_model, &caps));
+        Interop.Check(st, "get capabilities");
+
+        var languages = new string[Math.Max(0, caps.n_languages)];
+        for (var i = 0; i < languages.Length; i++)
+            languages[i] = Interop.PtrToStringUTF8(caps.languages[i]);
+
+        var targets = new string[Math.Max(0, caps.n_translate_target_languages)];
+        for (var i = 0; i < targets.Length; i++)
+            targets[i] = Interop.PtrToStringUTF8(caps.translate_target_languages[i]);
+
+        return new Capabilities(
+            NativeSampleRate: caps.native_sample_rate,
+            Languages: languages,
+            TranslateTargetLanguages: targets,
+            MaxTimestampKind: (TranscribeTimestampKind)caps.max_timestamp_kind,
+            SupportsLanguageDetect: caps.supports_language_detect != 0,
+            SupportsTranslate: caps.supports_translate != 0,
+            SupportsStreaming: caps.supports_streaming != 0,
+            SupportsSpeculativeDecode: caps.supports_spec_decode != 0,
+            MaxAudioMs: caps.max_audio_ms);
+    }
+
+    /// <summary>Reads a GGUF string metadata value, or empty string if absent.</summary>
+    public string GetMetadata(string key)
+    {
+        ThrowIfDisposed();
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        var keyPtr = Interop.StringToUtf8(key);
+        try
+        {
+            return Interop.PtrToStringUTF8(NativeMethods.transcribe_model_meta_val_str(_model, (sbyte*)keyPtr));
+        }
+        finally { Interop.FreeUtf8(keyPtr); }
+    }
+
+    public int[] Tokenize(string text)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(text);
+        var textPtr = Interop.StringToUtf8(text);
+        try
+        {
+            var capacity = Math.Max(256, text.Length + 16);
+            while (true)
+            {
+                var buffer = new int[capacity];
+                fixed (int* p = buffer)
+                {
+                    var n = NativeMethods.transcribe_tokenize(_model, (sbyte*)textPtr, p, (nuint)capacity);
+                    if (n == int.MinValue)
+                        throw new TranscribeException(TranscribeStatus.NotImplemented, "Tokenization is not supported for this model.");
+                    if (n < 0) { capacity = -n; continue; }
+                    if (n == 0) return [];
+                    return buffer[..n];
+                }
+            }
+        }
+        finally { Interop.FreeUtf8(textPtr); }
+    }
+
+    /// <summary>Creates a language-identification session for this model.</summary>
+    public LangIdSession CreateLangIdSession(int threads = 0) => LangIdSession.Create(this, threads);
+
+    /// <summary>Creates an ASR session for this model.</summary>
+    public Session CreateSession(SessionOptions? options = null)
+    {
+        ThrowIfDisposed();
+        options ??= new SessionOptions();
+
+        transcribe_session_params p;
+        NativeMethods.transcribe_session_params_init(&p);
+        p.n_threads = options.Threads;
+        p.kv_type = (transcribe_kv_type)options.KvType;
+        p.n_ctx = options.ContextTokens;
+
+        transcribe_session* session = null;
+        var st = Interop.ToStatus(NativeMethods.transcribe_session_init(_model, &p, &session));
+        Interop.Check(st, "create session");
+        if (session is null)
+            throw new TranscribeException(TranscribeStatus.Backend, "create session failed: native returned null.");
+        return new Session(this, session);
+    }
+
+    internal void EnterCompute(string busyMessage)
+    {
+        Monitor.Enter(_gate);
+        if (_streamLease)
+        {
+            Monitor.Exit(_gate);
+            throw new TranscribeBusyException(busyMessage);
+        }
+    }
+
+    internal void EnterStreamCompute()
+    {
+        Monitor.Enter(_gate);
+    }
+
+    internal void ExitCompute() => Monitor.Exit(_gate);
+
+    internal void AcquireStreamLease()
+    {
+        Monitor.Enter(_gate);
+        if (_streamLease)
+        {
+            Monitor.Exit(_gate);
+            throw new TranscribeBusyException("A stream is already active on this model; finish or reset it before starting another.");
+        }
+        _streamLease = true;
+        Monitor.Exit(_gate);
+    }
+
+    internal void ReleaseStreamLease()
+    {
+        Monitor.Enter(_gate);
+        _streamLease = false;
+        Monitor.Exit(_gate);
+    }
+
+    internal void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        lock (_gate)
+        {
+            // shortcut: disposing while in use is caller error; native contract requires no derived sessions in use.
+            if (_model is not null)
+            {
+                NativeMethods.transcribe_model_free(_model);
+                _model = null;
+            }
+        }
+        GC.SuppressFinalize(this);
+    }
+}
+
+/// <summary>Model capabilities.</summary>
+public sealed record Capabilities(
+    int NativeSampleRate,
+    IReadOnlyList<string> Languages,
+    IReadOnlyList<string> TranslateTargetLanguages,
+    TranscribeTimestampKind MaxTimestampKind,
+    bool SupportsLanguageDetect,
+    bool SupportsTranslate,
+    bool SupportsStreaming,
+    bool SupportsSpeculativeDecode,
+    long MaxAudioMs);
