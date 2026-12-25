@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <PackageId>TranscribeDotNet</PackageId>
+    <Version>0.6.0</Version>
+    <Authors>mmahdium</Authors>
+    <Description>.NET bindings for transcribe.cpp (speech-to-text). Targets the transcribe.cpp v0.6.0 C ABI.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/mmahdium/TranscribeDotNet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/mmahdium/TranscribeDotNet</PackageProjectUrl>
+    <PackageTags>transcribe;transcription;speech-to-text;asr;whisper;ggml</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Native/NativeMethods.g.cs">
+      <NoWarn>$(NoWarn);CS0649</NoWarn>
+    </Compile>
+  </ItemGroup>
+</Project>

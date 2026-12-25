@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/TranscribeSample/TranscribeSample.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/TranscribeDotNet/TranscribeDotNet.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TranscribeDotNet.Tests/TranscribeDotNet.Tests.csproj" />
+  </Folder>
+</Solution>
