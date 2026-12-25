@@ -8,7 +8,7 @@ The managed package exposes a small, typed API over the native `libtranscribe` l
 
 - Target: `net11.0`
 - Platform tested first: Linux x64 (Vulkan build)
-- v1 API: ASR model/session/run/batch/streaming + language ID session
+- v1 API: ASR (run/batch/streaming), language ID, diarization, VAD, turn detection
 
 ## Install (NuGet, future)
 

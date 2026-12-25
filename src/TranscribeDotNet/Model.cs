@@ -145,6 +145,15 @@ public sealed unsafe class Model : IDisposable
     /// <summary>Creates a language-identification session for this model.</summary>
     public LangIdSession CreateLangIdSession(int threads = 0) => LangIdSession.Create(this, threads);
 
+    /// <summary>Creates a diarization session for this model.</summary>
+    public DiarizeSession CreateDiarizeSession(int threads = 0) => DiarizeSession.Create(this, threads);
+
+    /// <summary>Creates a VAD session for this model.</summary>
+    public VadSession CreateVadSession(int threads = 0) => VadSession.Create(this, threads);
+
+    /// <summary>Creates a turn-detection session for this model.</summary>
+    public TurnSession CreateTurnSession(int threads = 0) => TurnSession.Create(this, threads);
+
     /// <summary>Creates an ASR session for this model.</summary>
     public Session CreateSession(SessionOptions? options = null)
     {

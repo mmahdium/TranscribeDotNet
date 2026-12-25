@@ -1,9 +1,9 @@
 # TODO
 
 ## API coverage
-- [ ] Managed wrappers for diarize role (`transcribe_diarize_*`)
-- [ ] Managed wrappers for VAD role (`transcribe_vad_*`)
-- [ ] Managed wrappers for TURN role (`transcribe_turn_*`)
+- [x] Managed wrappers for diarize role (`transcribe_diarize_*`)
+- [x] Managed wrappers for VAD role (`transcribe_vad_*`)
+- [x] Managed wrappers for TURN role (`transcribe_turn_*`)
 - [ ] Typed family extension wrappers (whisper/parakeet/moonshine/voxtral/sortformer/etc.)
 - [ ] Expose device selection in `ModelOptions` (select specific `transcribe_device`)
 - [ ] Optional async wrappers (`Task`/`CancellationToken`-friendly streaming APIs)
