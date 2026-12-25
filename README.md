@@ -41,6 +41,20 @@ For local development with a transcribe.cpp release bundle:
 export TRANSCRIBE_ARTIFACT_DIR=/path/to/transcribe-native-0.6.0-linux-x86_64-cpu-vulkan
 ```
 
+## Logging
+
+Native transcribe.cpp/ggml logs go to stderr by default. You can disable them or route them:
+
+```csharp
+using TranscribeDotNet;
+
+TranscribeLog.Disable();
+// or:
+TranscribeLog.SetCallback((level, message) => Console.Error.WriteLine($"[{level}] {message}"));
+```
+
+Set the callback before `TranscribeRuntime.InitBackends()` / model load to capture backend-loading logs. (Messages printed directly to stderr by GPU drivers are outside this callback.)
+
 ## Usage
 
 ```csharp

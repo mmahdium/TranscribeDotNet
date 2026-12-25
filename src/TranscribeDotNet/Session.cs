@@ -111,17 +111,11 @@ public sealed unsafe class Session : IDisposable
         try
         {
             fixed (float* pPcm = pcm)
+            using (var strings = new NativeStrings())
             {
-                var runParams = BuildRunParams(options, out var strings);
-                try
-                {
-                    var st = Interop.ToStatus(NativeMethods.transcribe_run(_session, pPcm, pcm.Length, &runParams));
-                    return HandleRunStatus(st, "run");
-                }
-                finally
-                {
-                    FreeStrings(strings);
-                }
+                var runParams = BuildRunParams(options, strings);
+                var st = Interop.ToStatus(NativeMethods.transcribe_run(_session, pPcm, pcm.Length, &runParams));
+                return HandleRunStatus(st, "run");
             }
         }
         finally
@@ -150,41 +144,35 @@ public sealed unsafe class Session : IDisposable
 
                 fixed (IntPtr* pPtrs = ptrs)
                 fixed (int* pLens = lengths)
+                using (var strings = new NativeStrings())
                 {
-                    var runParams = BuildRunParams(options, out var strings);
-                    try
-                    {
-                        var st = Interop.ToStatus(NativeMethods.transcribe_run_batch(_session, (float**)pPtrs, pLens, utterances.Count, &runParams));
-                        // Whole-batch failure (not per-utterance): throw.
-                        if (st != TranscribeStatus.Ok && st != TranscribeStatus.Aborted)
-                            Interop.Check(st, "run batch");
+                    var runParams = BuildRunParams(options, strings);
+                    var st = Interop.ToStatus(NativeMethods.transcribe_run_batch(_session, (float**)pPtrs, pLens, utterances.Count, &runParams));
+                    // Whole-batch failure (not per-utterance): throw.
+                    if (st != TranscribeStatus.Ok && st != TranscribeStatus.Aborted)
+                        Interop.Check(st, "run batch");
 
-                        var n = NativeMethods.transcribe_batch_n_results(_session);
-                        var results = new List<BatchResult>(n);
-                        for (var i = 0; i < n; i++)
+                    var n = NativeMethods.transcribe_batch_n_results(_session);
+                    var results = new List<BatchResult>(n);
+                    for (var i = 0; i < n; i++)
+                    {
+                        var itemStatus = Interop.ToStatus(NativeMethods.transcribe_batch_status(_session, i));
+                        Transcript? transcript = null;
+                        if (itemStatus == TranscribeStatus.Ok || itemStatus == TranscribeStatus.Aborted ||
+                            itemStatus == TranscribeStatus.OutputTruncated || itemStatus == TranscribeStatus.OutputRepetition)
                         {
-                            var itemStatus = Interop.ToStatus(NativeMethods.transcribe_batch_status(_session, i));
-                            Transcript? transcript = null;
-                            if (itemStatus == TranscribeStatus.Ok || itemStatus == TranscribeStatus.Aborted ||
-                                itemStatus == TranscribeStatus.OutputTruncated || itemStatus == TranscribeStatus.OutputRepetition)
-                            {
-                                transcript = ReadBatchTranscript(i);
-                            }
-
-                            TranscribeException? error = null;
-                            if (itemStatus != TranscribeStatus.Ok)
-                            {
-                                try { Interop.Check(itemStatus, $"utterance {i}", transcript); }
-                                catch (TranscribeException ex) { error = ex; }
-                            }
-                            results.Add(new BatchResult(i, itemStatus, transcript, error));
+                            transcript = ReadBatchTranscript(i);
                         }
-                        return results;
+
+                        TranscribeException? error = null;
+                        if (itemStatus != TranscribeStatus.Ok)
+                        {
+                            try { Interop.Check(itemStatus, $"utterance {i}", transcript); }
+                            catch (TranscribeException ex) { error = ex; }
+                        }
+                        results.Add(new BatchResult(i, itemStatus, transcript, error));
                     }
-                    finally
-                    {
-                        FreeStrings(strings);
-                    }
+                    return results;
                 }
             }
             finally
@@ -202,7 +190,8 @@ public sealed unsafe class Session : IDisposable
     private void BeginStreamNative(RunOptions runOptions, StreamOptions streamOptions)
     {
         InstallAbort(runOptions.CancellationToken);
-        var runParams = BuildRunParams(runOptions, out var strings);
+        using var strings = new NativeStrings();
+        var runParams = BuildRunParams(runOptions, strings);
         try
         {
             transcribe_stream_params sp;
@@ -215,13 +204,9 @@ public sealed unsafe class Session : IDisposable
         catch
         {
             ClearAbort();
-            FreeStrings(strings);
             throw;
         }
-        // strings/callback stay conceptually irrelevant: native copies params at begin.
-        FreeStrings(strings);
-        // Keep abort installed while stream is active? The stream can be fed later; callback is per-session.
-        // We'll keep it installed and clear on stream dispose/reset/finalize end.
+        // Abort callback stays installed while stream is active; cleared on stream end/dispose.
     }
 
     internal void EndStream()
@@ -376,9 +361,8 @@ public sealed unsafe class Session : IDisposable
         return list;
     }
 
-    private static transcribe_run_params BuildRunParams(RunOptions options, out List<IntPtr> strings)
+    private static transcribe_run_params BuildRunParams(RunOptions options, NativeStrings strings)
     {
-        strings = new List<IntPtr>(4);
         transcribe_run_params p;
         NativeMethods.transcribe_run_params_init(&p);
         p.task = (transcribe_task)options.Task;
@@ -390,19 +374,13 @@ public sealed unsafe class Session : IDisposable
         p.keep_special_tags = (byte)(options.KeepSpecialTags ? 1 : 0);
         p.spec_k_drafts = options.SpeculativeDrafts;
 
-        if (options.Language is not null) { var ptr = Interop.StringToUtf8(options.Language); strings.Add(ptr); p.language = (sbyte*)ptr; }
-        if (options.TargetLanguage is not null) { var ptr = Interop.StringToUtf8(options.TargetLanguage); strings.Add(ptr); p.target_language = (sbyte*)ptr; }
-        if (options.Prompt is not null) { var ptr = Interop.StringToUtf8(options.Prompt); strings.Add(ptr); p.prompt = (sbyte*)ptr; }
-        if (options.Prefix is not null) { var ptr = Interop.StringToUtf8(options.Prefix); strings.Add(ptr); p.prefix = (sbyte*)ptr; }
-
-        // vocabulary omitted for v1 minimal (needs pinned array of pointers). Can be added later.
+        p.language = strings.AddString(options.Language);
+        p.target_language = strings.AddString(options.TargetLanguage);
+        p.prompt = strings.AddString(options.Prompt);
+        p.prefix = strings.AddString(options.Prefix);
+        p.vocabulary = strings.AddStringArray(options.Vocabulary, out var nVocab);
+        p.n_vocabulary = nVocab;
         return p;
-    }
-
-    private static void FreeStrings(List<IntPtr> strings)
-    {
-        foreach (var s in strings) Interop.FreeUtf8(s);
-        strings.Clear();
     }
 
     private void InstallAbort(CancellationToken token)

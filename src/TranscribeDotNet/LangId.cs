@@ -49,11 +49,12 @@ public sealed unsafe class LangIdSession : IDisposable
         try
         {
             fixed (float* pPcm = pcm)
+            using (var strings = new NativeStrings())
             {
                 transcribe_langid_params p;
                 NativeMethods.transcribe_langid_params_init(&p);
-                // v1: allowed filtering not exposed (needs pinned string array); pass null = all labels.
-                _ = allowed;
+                p.allowed = strings.AddStringArray(allowed, out var nAllowed);
+                p.n_allowed = nAllowed;
                 var st = Interop.ToStatus(NativeMethods.transcribe_langid_run(_session, pPcm, pcm.Length, &p));
                 Interop.Check(st, "langid run");
                 return ReadResult();
