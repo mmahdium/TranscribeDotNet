@@ -11,14 +11,14 @@
 ## Native/runtime packaging
 - [ ] Runtime NuGet package project for `linux-x64` Vulkan (`runtimes/linux-x64/native/`)
 - [ ] Runtime packages for other RIDs/backends (linux CPU, CUDA/ROCm, Windows, macOS)
-- [ ] Include/validate `contract.json` (version/header hash) during native load
+- [x] Include/validate `contract.json` (version/header hash) during native load
 - [ ] NuGet pack/publish workflow (metadata/icon/release notes)
 
 ## Quality
 - [ ] Integration tests with real native bundle + small model/audio fixtures
-- [ ] Streaming sample/example
-- [ ] LangId sample/example
-- [ ] More unit tests for option mapping and error/partial-result behavior
+- [x] Streaming sample/example
+- [x] LangId sample/example
+- [x] More unit tests for option mapping and error/partial-result behavior
 - [ ] CI build/test workflow
 
 ## Done

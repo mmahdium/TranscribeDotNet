@@ -26,7 +26,10 @@ Goals:
   - `LangId.cs`, `Diarize.cs`, `Vad.cs`, `Turn.cs` — role sessions.
   - `Logging.cs` — native log callback/disable (`transcribe_log_set`).
   - `Enums.cs`, `ModelOptions.cs`, `Transcript.cs`, `TranscribeStatus.cs`, `TranscribeException.cs` — public types.
-- `samples/TranscribeSample/` — minimal WAV transcription sample (may use third-party audio libs; core library may not).
+- `samples/TranscribeSample/` — minimal WAV ASR sample.
+- `samples/StreamingSample/` — streaming ASR sample.
+- `samples/LangIdSample/` — language ID sample.
+- Samples may use third-party audio libs; the core library may not.
 - `tests/TranscribeDotNet.Tests/` — tests.
 - `scripts/generate-bindings.sh` — regenerates `NativeMethods.g.cs` from transcribe.cpp headers.
 - `README.md`, `TODO.md`, `LICENSE`.

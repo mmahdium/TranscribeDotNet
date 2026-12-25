@@ -1,0 +1,63 @@
+using TranscribeDotNet.Native;
+
+namespace TranscribeDotNet.Tests;
+
+public class ContractTests
+{
+    [Theory]
+    [InlineData("0.6.0", "0.6.0")]
+    [InlineData("0.6.0.post3", "0.6.0")]
+    [InlineData("0.6.0-dev", "0.6.0")]
+    [InlineData(" 1.2.3+abc ", "1.2.3")]
+    public void NormalizeVersion_StripsSuffix(string input, string expected)
+    {
+        Assert.Equal(expected, NativeContract.NormalizeVersion(input));
+    }
+
+    [Fact]
+    public void ValidateContractFile_AcceptsMatchingContract()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"version":"0.6.0","header_hash":"bbf5386cbd965136","backends":["cpu"]}""");
+            NativeContract.ValidateContractFile(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ValidateContractFile_RejectsVersionMismatch()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"version":"0.5.0","header_hash":"bbf5386cbd965136"}""");
+            var ex = Assert.Throws<DllNotFoundException>(() => NativeContract.ValidateContractFile(path));
+            Assert.Contains("version mismatch", ex.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ValidateContractFile_RejectsHashMismatch()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"version":"0.6.0","header_hash":"deadbeef"}""");
+            var ex = Assert.Throws<DllNotFoundException>(() => NativeContract.ValidateContractFile(path));
+            Assert.Contains("header_hash mismatch", ex.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

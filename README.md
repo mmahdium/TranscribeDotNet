@@ -95,14 +95,23 @@ foreach (var c in result.Candidates.Take(5))
     Console.WriteLine($"{c.Code}\t{c.Probability:F4}\t{c.Name}");
 ```
 
-## Sample
+## Samples
 
 ```bash
-dotnet run --project samples/TranscribeSample -- \
-  /path/to/model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native-linux-x86_64-cpu-vulkan
+# ASR
+dotnet run --project samples/TranscribeSample -c Release -- \
+  /path/to/model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native
+
+# Streaming (falls back if the model has no streaming support)
+dotnet run --project samples/StreamingSample -c Release -- \
+  /path/to/model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native
+
+# Language ID
+dotnet run --project samples/LangIdSample -c Release -- \
+  /path/to/langid-model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native --allowed en,fa,de
 ```
 
-The sample reads WAV audio with `NAudio.Core` and resamples to 16 kHz mono before calling the library.
+Samples read WAV audio with `NAudio.Core` and resample to 16 kHz mono before calling the library.
 
 ## Build
 
