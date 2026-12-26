@@ -7,7 +7,7 @@
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);NU5128;NU5132;NU5048</NoWarn>
+    <NoWarn>$(NoWarn);NU5128;NU5132</NoWarn>
 
     <PackageId>TranscribeDotNet.Runtime.LinuxX64.Vulkan</PackageId>
     <Version>0.6.0</Version>
@@ -18,11 +18,16 @@
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/mmahdium/TranscribeDotNet</PackageProjectUrl>
     <PackageTags>transcribe;transcription;speech-to-text;asr;whisper;ggml;native;linux-x64;vulkan</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
 
     <!-- CI-friendly: pass -p:NativeArtifactDir=/path/to/extracted-bundle (or set TRANSCRIBE_ARTIFACT_DIR). -->
     <NativeArtifactDir Condition="'$(NativeArtifactDir)' == ''">$(TRANSCRIBE_ARTIFACT_DIR)</NativeArtifactDir>
     <_NativeArtifactDir Condition="'$(NativeArtifactDir)' != ''">$([MSBuild]::EnsureTrailingSlash($([MSBuild]::NormalizePath('$(NativeArtifactDir)'))))</_NativeArtifactDir>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
   <ItemGroup Condition="'$(_NativeArtifactDir)' != ''">
     <_NativeLibs Include="$(_NativeArtifactDir)libtranscribe.so*" />
