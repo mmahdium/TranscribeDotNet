@@ -103,3 +103,10 @@ public enum TranscribeStreamCommitPolicy
     OnFinalize = 1,
     StablePrefix = 2,
 }
+
+public enum TranscribeExtensionSlot
+{
+    Run = 0,
+    Stream = 1,
+    DiarizeRun = 2,
+}

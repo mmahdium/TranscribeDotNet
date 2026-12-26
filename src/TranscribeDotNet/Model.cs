@@ -219,6 +219,35 @@ public sealed unsafe class Model : IDisposable
         Monitor.Exit(_gate);
     }
 
+    public bool AcceptsExtension(TranscribeExtensionSlot slot, uint kind)
+    {
+        ThrowIfDisposed();
+        return NativeMethods.transcribe_model_accepts_ext_kind(_model, (transcribe_ext_slot)slot, kind) != 0;
+    }
+
+    public TranscribeDeviceInfo? GetDevice()
+    {
+        ThrowIfDisposed();
+        var handle = NativeMethods.transcribe_model_device(_model);
+        if (handle is null) return null;
+        var info = new transcribe_device_info();
+        NativeMethods.transcribe_device_info_init(&info);
+        var st = Interop.ToStatus(NativeMethods.transcribe_device_get_info(handle, &info));
+        Interop.Check(st, "get model device");
+        return new TranscribeDeviceInfo(-1, Interop.PtrToStringUTF8(info.name), Interop.PtrToStringUTF8(info.description), Interop.PtrToStringUTF8(info.kind), Interop.PtrToNullableStringUTF8(info.device_id), Interop.PtrToNullableStringUTF8(info.device_uuid), info.memory_total, info.memory_free, (TranscribeDeviceType)info.device_type);
+    }
+
+    public string LangIdLabelCode(int index) { ThrowIfDisposed(); return Interop.PtrToStringUTF8(NativeMethods.transcribe_langid_label_code(_model, index)); }
+    public string LangIdLabelName(int index) { ThrowIfDisposed(); return Interop.PtrToStringUTF8(NativeMethods.transcribe_langid_label_name(_model, index)); }
+    public int LangIdLabelIndex(string code)
+    {
+        ThrowIfDisposed();
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        var ptr = Interop.StringToUtf8(code);
+        try { return NativeMethods.transcribe_langid_label_index(_model, (sbyte*)ptr); }
+        finally { Interop.FreeUtf8(ptr); }
+    }
+
     internal void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
     public void Dispose()

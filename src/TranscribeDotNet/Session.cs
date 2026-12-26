@@ -45,6 +45,23 @@ public sealed unsafe class Session : IDisposable
 
     public void ResetTimings() { ThrowIfDisposed(); NativeMethods.transcribe_reset_timings(_session); }
 
+    public IReadOnlyList<WhisperChunkTrace> GetWhisperChunkTraces()
+    {
+        ThrowIfDisposed();
+        var n = NativeMethods.transcribe_get_whisper_chunk_count(_session);
+        if (n <= 0) return [];
+        var list = new List<WhisperChunkTrace>(n);
+        for (var i = 0; i < n; i++)
+        {
+            transcribe_whisper_chunk_trace t;
+            NativeMethods.transcribe_whisper_chunk_trace_init(&t);
+            var st = Interop.ToStatus(NativeMethods.transcribe_get_whisper_chunk_trace(_session, i, &t));
+            Interop.Check(st, "get whisper chunk trace");
+            list.Add(new WhisperChunkTrace(t.t0_ms, t.t1_ms, t.temperature_used, t.compression_ratio, t.avg_logprob, t.no_speech_prob, t.no_speech_triggered != 0, t.n_fallbacks));
+        }
+        return list;
+    }
+
     /// <summary>Runs transcription on 16 kHz mono float32 PCM in [-1, 1].</summary>
     public Transcript Run(ReadOnlySpan<float> pcm, RunOptions? options = null)
     {

@@ -88,3 +88,5 @@ public sealed class Nemotron3DiarizeExtension : DiarizeExtension
 {
     public Nemotron3DiarPreset Preset { get; set; } = Nemotron3DiarPreset.Default;
 }
+
+public sealed record WhisperChunkTrace(long T0Ms, long T1Ms, float TemperatureUsed, float CompressionRatio, float AvgLogprob, float NoSpeechProb, bool NoSpeechTriggered, int Fallbacks);
