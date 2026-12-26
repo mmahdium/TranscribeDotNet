@@ -32,7 +32,8 @@ Goals:
 - Samples may use third-party audio libs; the core library may not.
 - `tests/TranscribeDotNet.Tests/` — tests.
 - `scripts/generate-bindings.sh` — regenerates `NativeMethods.g.cs` from transcribe.cpp headers.
-- `README.md`, `TODO.md`, `LICENSE`.
+- `README.md`, `TODO.md`, `WIKI.md`, `LICENSE`.
+- `docs/DEVLOG.md` — implementation diary.
 
 ## Upstream source of truth
 - Upstream repo clone: `/tmp/transcribe.cpp/` (transcribe.cpp source, headers, docs, examples, bindings).
