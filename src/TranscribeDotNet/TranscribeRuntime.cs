@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using TranscribeDotNet.Native;
 
 namespace TranscribeDotNet;
@@ -52,7 +51,7 @@ public static unsafe class TranscribeRuntime
         {
             var handle = NativeMethods.transcribe_device_get(i);
             if (handle is null) continue;
-            var info = new transcribe_device_info();
+            transcribe_device_info info;
             NativeMethods.transcribe_device_info_init(&info);
             var st = Interop.ToStatus(NativeMethods.transcribe_device_get_info(handle, &info));
             if (st != TranscribeStatus.Ok) continue;

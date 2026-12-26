@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using TranscribeDotNet.Native;
 
 namespace TranscribeDotNet;
@@ -6,7 +5,7 @@ namespace TranscribeDotNet;
 /// <summary>A loaded transcribe.cpp model.</summary>
 public sealed unsafe class Model : IDisposable
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private transcribe_model* _model;
     private Session? _streamLease; // session holding the model's single stream lease
     private int _disposed;
@@ -25,7 +24,7 @@ public sealed unsafe class Model : IDisposable
         }
     }
 
-    internal object Gate => _gate;
+    internal Lock Gate => _gate;
 
     /// <summary>Loads a model from a GGUF or supported .bin file.</summary>
     public static Model Load(string path, ModelOptions? options = null)
@@ -188,25 +187,25 @@ public sealed unsafe class Model : IDisposable
         EnterGate();
         if (_streamLease is not null)
         {
-            Monitor.Exit(_gate);
+            _gate.Exit();
             throw new TranscribeBusyException(busyMessage);
         }
     }
 
     internal void EnterStreamCompute() => EnterGate();
 
-    internal void ExitCompute() => Monitor.Exit(_gate);
+    internal void ExitCompute() => _gate.Exit();
 
     internal void AcquireStreamLease(Session session)
     {
         EnterGate();
         if (_streamLease is not null)
         {
-            Monitor.Exit(_gate);
+            _gate.Exit();
             throw new TranscribeBusyException("A stream is already active on this model; finish or reset it before starting another.");
         }
         _streamLease = session;
-        Monitor.Exit(_gate);
+        _gate.Exit();
     }
 
     internal void ReleaseStreamLease(Session session)
@@ -221,9 +220,9 @@ public sealed unsafe class Model : IDisposable
     // Compute on a disposed model would use freed native memory.
     private void EnterGate()
     {
-        Monitor.Enter(_gate);
+        _gate.Enter();
         if (_disposed == 0) return;
-        Monitor.Exit(_gate);
+        _gate.Exit();
         throw new ObjectDisposedException(nameof(Model));
     }
 
@@ -238,7 +237,7 @@ public sealed unsafe class Model : IDisposable
         ThrowIfDisposed();
         var handle = NativeMethods.transcribe_model_device(_model);
         if (handle is null) return null;
-        var info = new transcribe_device_info();
+        transcribe_device_info info;
         NativeMethods.transcribe_device_info_init(&info);
         var st = Interop.ToStatus(NativeMethods.transcribe_device_get_info(handle, &info));
         Interop.Check(st, "get model device");

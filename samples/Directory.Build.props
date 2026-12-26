@@ -1,5 +1,4 @@
 <Project>
-  <!-- PublishAot: `dotnet publish` produces a native binary instead of a framework-dependent build. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

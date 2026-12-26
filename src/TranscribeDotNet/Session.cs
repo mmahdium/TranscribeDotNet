@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using TranscribeDotNet.Native;
 
@@ -528,9 +527,8 @@ public sealed unsafe class Session : IDisposable
     {
         ClearAbort();
         if (!token.CanBeCanceled) return;
-        var state = new AbortState(token);
-        _abortHandle = GCHandle.Alloc(state);
-        NativeMethods.transcribe_set_abort_callback(_session, &AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
+        _abortHandle = GCHandle.Alloc(token);
+        NativeMethods.transcribe_set_abort_callback(_session, &Interop.AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
     }
 
     private void ClearAbort()
@@ -540,25 +538,6 @@ public sealed unsafe class Session : IDisposable
         if (_abortHandle.IsAllocated)
             _abortHandle.Free();
     }
-
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static byte AbortCallback(void* userData)
-    {
-        if (userData is null) return 0;
-        try
-        {
-            var handle = GCHandle.FromIntPtr((IntPtr)userData);
-            if (handle.Target is AbortState state)
-                return state.Token.IsCancellationRequested ? (byte)1 : (byte)0;
-        }
-        catch
-        {
-            // Never throw across native boundary.
-        }
-        return 0;
-    }
-
-    private sealed class AbortState(CancellationToken token) { public CancellationToken Token = token; }
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed != 0, this);
 

@@ -17,17 +17,18 @@ public enum TranscribeLogLevel
 /// <summary>Controls native transcribe.cpp/ggml logging.</summary>
 public static unsafe class TranscribeLog
 {
-    private static readonly object Gate = new();
+    private static readonly Lock _gate = new();
     private static Action<TranscribeLogLevel, string>? _callback;
 
     /// <summary>
     /// Routes native logs to <paramref name="callback"/>.
     /// Pass <c>null</c> to disable native logging (same as <see cref="Disable"/>).
     /// If never called, native logs go to stderr (library default).
+    /// Call once at startup, before any model or session exists. The native 0.x contract does not support changing the log sink later.
     /// </summary>
     public static void SetCallback(Action<TranscribeLogLevel, string>? callback)
     {
-        lock (Gate)
+        lock (_gate)
         {
             _callback = callback;
             if (callback is null)
@@ -47,7 +48,7 @@ public static unsafe class TranscribeLog
     private static void OnLog(transcribe_log_level level, sbyte* msg, void* userData)
     {
         Action<TranscribeLogLevel, string>? callback;
-        lock (Gate)
+        lock (_gate)
             callback = _callback;
 
         if (callback is null) return;

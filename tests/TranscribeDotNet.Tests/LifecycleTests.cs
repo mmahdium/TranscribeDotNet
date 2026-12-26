@@ -76,7 +76,7 @@ public class LifecycleTests
         var run = session.RunAsync(new float[1]);
         await Task.Delay(50);
         var dispose = Task.Run(session.Dispose);
-        await Task.Delay(50);
+        Assert.True(SpinWait.SpinUntil(() => session.IsDisposed, TimeSpan.FromSeconds(10))); // Dispose marks the session before it waits for the gate
 
         release.SetResult();
 

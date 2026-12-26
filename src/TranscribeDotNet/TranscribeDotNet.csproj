@@ -27,12 +27,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Update="Native/NativeMethods.g.cs">
-      <NoWarn>$(NoWarn);CS0649</NoWarn>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="TranscribeDotNet.Tests" />
   </ItemGroup>
 </Project>

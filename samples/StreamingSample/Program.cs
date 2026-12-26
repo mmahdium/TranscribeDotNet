@@ -42,7 +42,6 @@ try
         var update = stream.Feed(chunk);
         if (update.CommittedChanged || update.TentativeChanged)
         {
-            // GetText() returns owned strings; the GetTranscript() rows only stay valid until the next Feed.
             var text = stream.GetText();
             Console.Error.WriteLine($"[rev={update.Revision}] committed=\"{text.CommittedText}\" tentative=\"{text.TentativeText}\"");
         }

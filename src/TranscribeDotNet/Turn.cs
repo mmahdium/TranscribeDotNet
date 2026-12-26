@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using TranscribeDotNet.Native;
 
@@ -152,10 +151,7 @@ public sealed unsafe class TurnSession : IDisposable
         {
             var p = NativeMethods.transcribe_turn_probs(_session);
             if (p is not null)
-            {
-                probs = new float[r.n_probs];
-                new ReadOnlySpan<float>(p, r.n_probs).CopyTo(probs);
-            }
+                probs = new ReadOnlySpan<float>(p, r.n_probs).ToArray();
         }
 
         float[] speech = [];
@@ -163,10 +159,7 @@ public sealed unsafe class TurnSession : IDisposable
         {
             var p = NativeMethods.transcribe_turn_speech_probs(_session);
             if (p is not null)
-            {
-                speech = new float[r.n_speech_probs];
-                new ReadOnlySpan<float>(p, r.n_speech_probs).CopyTo(speech);
-            }
+                speech = new ReadOnlySpan<float>(p, r.n_speech_probs).ToArray();
         }
 
         return new TurnResult(r.p, r.ended != 0, r.n_probs, r.first_frame, probs, r.n_speech_probs, r.speech_first_frame, speech);
@@ -184,9 +177,8 @@ public sealed unsafe class TurnSession : IDisposable
     {
         ClearAbort();
         if (!token.CanBeCanceled) return;
-        var state = new AbortState(token);
-        _abortHandle = GCHandle.Alloc(state);
-        NativeMethods.transcribe_turn_set_abort_callback(_session, &AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
+        _abortHandle = GCHandle.Alloc(token);
+        NativeMethods.transcribe_turn_set_abort_callback(_session, &Interop.AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
     }
 
     private void ClearAbort()
@@ -197,21 +189,6 @@ public sealed unsafe class TurnSession : IDisposable
             _abortHandle.Free();
     }
 
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static byte AbortCallback(void* userData)
-    {
-        if (userData is null) return 0;
-        try
-        {
-            var handle = GCHandle.FromIntPtr((IntPtr)userData);
-            if (handle.Target is AbortState state)
-                return state.Token.IsCancellationRequested ? (byte)1 : (byte)0;
-        }
-        catch { }
-        return 0;
-    }
-
-    private sealed class AbortState(CancellationToken token) { public CancellationToken Token = token; }
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
     public void Dispose()

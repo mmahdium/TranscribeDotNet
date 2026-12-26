@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using TranscribeDotNet.Native;
 
 namespace TranscribeDotNet.Tests;
@@ -122,5 +123,63 @@ public class ContractTests
     public void ValidateLibraryPath_NoContract_IsNoOp()
     {
         NativeContract.ValidateLibraryPath(Path.Combine(Path.GetTempPath(), "tdn-" + Guid.NewGuid().ToString("N"), "libtranscribe.so"));
+    }
+
+    [Fact]
+    public unsafe void AbortCallback_ReturnsOneOnlyForACancelledToken()
+    {
+        delegate* unmanaged[Cdecl]<void*, byte> callback = &Interop.AbortCallback;
+        using var pending = new CancellationTokenSource();
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        var pendingHandle = GCHandle.Alloc(pending.Token);
+        var cancelledHandle = GCHandle.Alloc(cancelled.Token);
+        try
+        {
+            Assert.Equal(0, callback(null));
+            Assert.Equal(0, callback((void*)GCHandle.ToIntPtr(pendingHandle)));
+            Assert.Equal(1, callback((void*)GCHandle.ToIntPtr(cancelledHandle)));
+        }
+        finally
+        {
+            pendingHandle.Free();
+            cancelledHandle.Free();
+        }
+    }
+
+    [Fact]
+    public unsafe void NativeStrings_RoundTripsUtf8()
+    {
+        using var strings = new NativeStrings();
+        const string text = "héllo → 世界";
+        Assert.Equal(text, Interop.PtrToStringUTF8(strings.AddString(text)));
+        Assert.True(strings.AddString(null) is null);
+
+        var array = strings.AddStringArray(["a", "ü"], out var count);
+        Assert.Equal(2, count);
+        Assert.Equal("a", Interop.PtrToStringUTF8(array[0]));
+        Assert.Equal("ü", Interop.PtrToStringUTF8(array[1]));
+        Assert.True(strings.AddStringArray([], out count) is null);
+        Assert.Equal(0, count);
+        Assert.True(strings.AddStringArray(null, out count) is null);
+        Assert.Throws<ArgumentException>(() => strings.AddStringArray(["a", null!], out _));
+    }
+
+    [Fact]
+    public unsafe void Interop_Strings_RoundTripUtf8()
+    {
+        const string text = "héllo → 世界";
+        var ptr = Interop.StringToUtf8(text);
+        try
+        {
+            Assert.Equal(text, Interop.PtrToStringUTF8((sbyte*)ptr));
+            Assert.Equal(text, Interop.PtrToNullableStringUTF8((sbyte*)ptr));
+        }
+        finally
+        {
+            Interop.FreeUtf8(ptr);
+        }
+        Assert.Equal(string.Empty, Interop.PtrToStringUTF8(null));
+        Assert.Null(Interop.PtrToNullableStringUTF8(null));
     }
 }

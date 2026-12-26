@@ -1,5 +1,3 @@
-using TranscribeDotNet.Native;
-
 namespace TranscribeDotNet;
 
 public abstract class RunExtension { private protected RunExtension() { } }

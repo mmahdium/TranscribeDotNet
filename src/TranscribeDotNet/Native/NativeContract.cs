@@ -59,12 +59,8 @@ internal static class NativeContract
         if (string.IsNullOrWhiteSpace(version)) return string.Empty;
         var v = version.Trim();
         // pre-1.0: exact base version match (strip packaging suffix like .post3 / -dev)
-        var cut = v.Length;
-        foreach (var sep in new[] { '+', '-' })
-        {
-            var i = v.IndexOf(sep, StringComparison.Ordinal);
-            if (i >= 0 && i < cut) cut = i;
-        }
+        var cut = v.IndexOfAny(['+', '-']);
+        if (cut < 0) cut = v.Length;
         var basePart = v[..cut];
         // also strip ".postN" style suffix
         var post = basePart.IndexOf(".post", StringComparison.OrdinalIgnoreCase);

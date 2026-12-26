@@ -1,5 +1,5 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Text;
 using TranscribeDotNet.Native;
 
 namespace TranscribeDotNet;
@@ -50,4 +50,19 @@ internal static unsafe class Interop
     }
 
     public static TranscribeStatus ToStatus(transcribe_status status) => (TranscribeStatus)status;
+
+    // userData is the boxed CancellationToken rooted by a session's InstallAbort. Native polls it on the run thread.
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static byte AbortCallback(void* userData)
+    {
+        if (userData is null) return 0;
+        try
+        {
+            return GCHandle.FromIntPtr((IntPtr)userData).Target is CancellationToken { IsCancellationRequested: true } ? (byte)1 : (byte)0;
+        }
+        catch
+        {
+            return 0; // Never throw across native boundary.
+        }
+    }
 }

@@ -21,7 +21,7 @@ Goals:
   - `Native/NativeLibraryLoader.cs` — resolves `transcribe` native library (`TRANSCRIBE_LIBRARY`, `TRANSCRIBE_ARTIFACT_DIR`, then normal .NET probing; preloads sibling `libggml*.so` from artifact dir).
   - `Native/NativeBootstrap.cs` — module initializer registering the DllImport resolver.
   - `Native/NativeStrings.cs` — UTF-8 string/pointer-array marshalling helper.
-  - `Interop.cs` — UTF-8/ptr/status helpers.
+  - `Interop.cs` — UTF-8/ptr/status helpers and the shared native abort callback.
   - `Model.cs` / `Session.cs` / `TranscribeStream.cs` — ASR core.
   - `LangId.cs`, `Diarize.cs`, `Vad.cs`, `Turn.cs` — role sessions.
   - `Logging.cs` — native log callback/disable (`transcribe_log_set`).
