@@ -108,4 +108,19 @@ public class ContractTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void ValidateArtifactDir_MissingContract_IsNoOp()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "tdn-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try { NativeContract.ValidateArtifactDir(dir); }
+        finally { Directory.Delete(dir); }
+    }
+
+    [Fact]
+    public void ValidateLibraryPath_NoContract_IsNoOp()
+    {
+        NativeContract.ValidateLibraryPath(Path.Combine(Path.GetTempPath(), "tdn-" + Guid.NewGuid().ToString("N"), "libtranscribe.so"));
+    }
 }

@@ -1,3 +1,5 @@
+using TranscribeDotNet.Native;
+
 namespace TranscribeDotNet.Tests;
 
 public class OptionsAndErrorTests
@@ -128,4 +130,12 @@ public class OptionsAndErrorTests
         SpeakerSegments = [],
         Timings = new TranscribeTimings(0, 0, 0, 0),
     };
+
+    [Fact]
+    public void ToStatus_MapsNativeValue()
+    {
+        Assert.Equal(TranscribeStatus.Ok, Interop.ToStatus(transcribe_status.TRANSCRIBE_OK));
+        Assert.Equal(TranscribeStatus.Aborted, Interop.ToStatus(transcribe_status.TRANSCRIBE_ERR_ABORTED));
+        Assert.Equal(TranscribeStatus.InvalidArgument, Interop.ToStatus(transcribe_status.TRANSCRIBE_ERR_INVALID_ARG));
+    }
 }
