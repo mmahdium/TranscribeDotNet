@@ -33,6 +33,7 @@ public sealed class RunOptions
     public string? Prompt { get; set; }
     public string? Prefix { get; set; }
     public IReadOnlyList<string>? Vocabulary { get; set; }
+    public RunExtension? Extension { get; set; }
     public CancellationToken CancellationToken { get; set; }
 }
 
@@ -40,4 +41,11 @@ public sealed class StreamOptions
 {
     public TranscribeStreamCommitPolicy CommitPolicy { get; set; } = TranscribeStreamCommitPolicy.Auto;
     public uint StablePrefixAgreement { get; set; }
+    public StreamExtension? Extension { get; set; }
+}
+
+public sealed class DiarizeRunOptions
+{
+    public DiarizeExtension? Extension { get; set; }
+    public CancellationToken CancellationToken { get; set; }
 }

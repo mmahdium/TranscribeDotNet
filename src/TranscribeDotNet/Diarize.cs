@@ -49,16 +49,23 @@ public sealed unsafe class DiarizeSession : IDisposable
     }
 
     public DiarizeResult Run(ReadOnlySpan<float> pcm, CancellationToken cancellationToken = default)
+        => Run(pcm, new DiarizeRunOptions { CancellationToken = cancellationToken });
+
+    public DiarizeResult Run(ReadOnlySpan<float> pcm, DiarizeRunOptions options)
     {
         ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(options);
         _model.EnterCompute("A stream is active on this model; finish or reset it before diarize run().");
-        InstallAbort(cancellationToken);
+        InstallAbort(options.CancellationToken);
         try
         {
             fixed (float* pPcm = pcm)
             {
                 transcribe_diarize_params p;
                 NativeMethods.transcribe_diarize_params_init(&p);
+                transcribe_sortformer_diarize_ext sortformer = default;
+                transcribe_nemotron3_diar_diarize_ext nemotron = default;
+                ApplyDiarizeExtension(options.Extension, ref p, &sortformer, &nemotron);
                 var st = Interop.ToStatus(NativeMethods.transcribe_diarize_run(_session, pPcm, pcm.Length, &p));
                 Interop.Check(st, "diarize run");
                 return ReadResult();
@@ -71,13 +78,48 @@ public sealed unsafe class DiarizeSession : IDisposable
         }
     }
 
-    public void BeginStream()
+    /// <summary>Runs diarization on a background thread. Cancellation is bridged via the native abort callback.</summary>
+    public Task<DiarizeResult> RunAsync(float[] pcm, DiarizeRunOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(pcm);
+        options ??= new DiarizeRunOptions();
+        return Task.Run(() => Run(pcm, options), options.CancellationToken);
+    }
+
+    public void BeginStream() => BeginStream(null);
+
+    public void BeginStream(DiarizeRunOptions? options)
     {
         ThrowIfDisposed();
+        options ??= new DiarizeRunOptions();
         transcribe_diarize_params p;
         NativeMethods.transcribe_diarize_params_init(&p);
+        transcribe_sortformer_diarize_ext sortformer = default;
+        transcribe_nemotron3_diar_diarize_ext nemotron = default;
+        ApplyDiarizeExtension(options.Extension, ref p, &sortformer, &nemotron);
         var st = Interop.ToStatus(NativeMethods.transcribe_diarize_stream_begin(_session, &p));
         Interop.Check(st, "diarize stream begin");
+    }
+
+    private static void ApplyDiarizeExtension(DiarizeExtension? ext, ref transcribe_diarize_params p,
+        transcribe_sortformer_diarize_ext* sortformer, transcribe_nemotron3_diar_diarize_ext* nemotron)
+    {
+        if (ext is null) return;
+        switch (ext)
+        {
+            case SortformerDiarizeExtension x:
+                NativeMethods.transcribe_sortformer_diarize_ext_init(sortformer);
+                sortformer->preset = (transcribe_sortformer_preset)x.Preset;
+                p.family = &sortformer->ext;
+                return;
+            case Nemotron3DiarizeExtension x:
+                NativeMethods.transcribe_nemotron3_diar_diarize_ext_init(nemotron);
+                nemotron->preset = (transcribe_nemotron3_diar_preset)x.Preset;
+                p.family = &nemotron->ext;
+                return;
+            default:
+                throw new NotSupportedException($"Diarize extension type '{ext.GetType().Name}' is not supported.");
+        }
     }
 
     public DiarizeResult Feed(ReadOnlySpan<float> pcm, CancellationToken cancellationToken = default)

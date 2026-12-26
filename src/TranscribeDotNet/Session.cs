@@ -62,6 +62,14 @@ public sealed unsafe class Session : IDisposable
         }
     }
 
+    /// <summary>Runs transcription on a background thread. Cancellation is bridged via the native abort callback.</summary>
+    public Task<Transcript> RunAsync(float[] pcm, RunOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(pcm);
+        options ??= new RunOptions();
+        return Task.Run(() => Run(pcm, options), options.CancellationToken);
+    }
+
     /// <summary>Runs transcription for multiple utterances in one call.</summary>
     public IReadOnlyList<BatchResult> RunBatch(IReadOnlyList<float[]> utterances, RunOptions? options = null)
     {
@@ -79,6 +87,14 @@ public sealed unsafe class Session : IDisposable
         {
             _model.ExitCompute();
         }
+    }
+
+    /// <summary>Runs batch transcription on a background thread. Cancellation is bridged via the native abort callback.</summary>
+    public Task<IReadOnlyList<BatchResult>> RunBatchAsync(IReadOnlyList<float[]> utterances, RunOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(utterances);
+        options ??= new RunOptions();
+        return Task.Run(() => RunBatch(utterances, options), options.CancellationToken);
     }
 
     /// <summary>Starts a streaming transcription session.</summary>
@@ -114,8 +130,18 @@ public sealed unsafe class Session : IDisposable
             using (var strings = new NativeStrings())
             {
                 var runParams = BuildRunParams(options, strings);
-                var st = Interop.ToStatus(NativeMethods.transcribe_run(_session, pPcm, pcm.Length, &runParams));
-                return HandleRunStatus(st, "run");
+                transcribe_whisper_run_ext whisperExt = default;
+                GCHandle pinnedPromptTokens = default;
+                try
+                {
+                    ApplyRunExtension(options.Extension, ref runParams, strings, &whisperExt, ref pinnedPromptTokens);
+                    var st = Interop.ToStatus(NativeMethods.transcribe_run(_session, pPcm, pcm.Length, &runParams));
+                    return HandleRunStatus(st, "run");
+                }
+                finally
+                {
+                    if (pinnedPromptTokens.IsAllocated) pinnedPromptTokens.Free();
+                }
             }
         }
         finally
@@ -147,32 +173,42 @@ public sealed unsafe class Session : IDisposable
                 using (var strings = new NativeStrings())
                 {
                     var runParams = BuildRunParams(options, strings);
-                    var st = Interop.ToStatus(NativeMethods.transcribe_run_batch(_session, (float**)pPtrs, pLens, utterances.Count, &runParams));
-                    // Whole-batch failure (not per-utterance): throw.
-                    if (st != TranscribeStatus.Ok && st != TranscribeStatus.Aborted)
-                        Interop.Check(st, "run batch");
-
-                    var n = NativeMethods.transcribe_batch_n_results(_session);
-                    var results = new List<BatchResult>(n);
-                    for (var i = 0; i < n; i++)
+                    transcribe_whisper_run_ext whisperExt = default;
+                    GCHandle pinnedPromptTokens = default;
+                    try
                     {
-                        var itemStatus = Interop.ToStatus(NativeMethods.transcribe_batch_status(_session, i));
-                        Transcript? transcript = null;
-                        if (itemStatus == TranscribeStatus.Ok || itemStatus == TranscribeStatus.Aborted ||
-                            itemStatus == TranscribeStatus.OutputTruncated || itemStatus == TranscribeStatus.OutputRepetition)
-                        {
-                            transcript = ReadBatchTranscript(i);
-                        }
+                        ApplyRunExtension(options.Extension, ref runParams, strings, &whisperExt, ref pinnedPromptTokens);
+                        var st = Interop.ToStatus(NativeMethods.transcribe_run_batch(_session, (float**)pPtrs, pLens, utterances.Count, &runParams));
+                        // Whole-batch failure (not per-utterance): throw.
+                        if (st != TranscribeStatus.Ok && st != TranscribeStatus.Aborted)
+                            Interop.Check(st, "run batch");
 
-                        TranscribeException? error = null;
-                        if (itemStatus != TranscribeStatus.Ok)
+                        var n = NativeMethods.transcribe_batch_n_results(_session);
+                        var results = new List<BatchResult>(n);
+                        for (var i = 0; i < n; i++)
                         {
-                            try { Interop.Check(itemStatus, $"utterance {i}", transcript); }
-                            catch (TranscribeException ex) { error = ex; }
+                            var itemStatus = Interop.ToStatus(NativeMethods.transcribe_batch_status(_session, i));
+                            Transcript? transcript = null;
+                            if (itemStatus == TranscribeStatus.Ok || itemStatus == TranscribeStatus.Aborted ||
+                                itemStatus == TranscribeStatus.OutputTruncated || itemStatus == TranscribeStatus.OutputRepetition)
+                            {
+                                transcript = ReadBatchTranscript(i);
+                            }
+
+                            TranscribeException? error = null;
+                            if (itemStatus != TranscribeStatus.Ok)
+                            {
+                                try { Interop.Check(itemStatus, $"utterance {i}", transcript); }
+                                catch (TranscribeException ex) { error = ex; }
+                            }
+                            results.Add(new BatchResult(i, itemStatus, transcript, error));
                         }
-                        results.Add(new BatchResult(i, itemStatus, transcript, error));
+                        return results;
                     }
-                    return results;
+                    finally
+                    {
+                        if (pinnedPromptTokens.IsAllocated) pinnedPromptTokens.Free();
+                    }
                 }
             }
             finally
@@ -192,12 +228,22 @@ public sealed unsafe class Session : IDisposable
         InstallAbort(runOptions.CancellationToken);
         using var strings = new NativeStrings();
         var runParams = BuildRunParams(runOptions, strings);
+        transcribe_whisper_run_ext whisperExt = default;
+        GCHandle pinnedPromptTokens = default;
         try
         {
+            ApplyRunExtension(runOptions.Extension, ref runParams, strings, &whisperExt, ref pinnedPromptTokens);
+
             transcribe_stream_params sp;
             NativeMethods.transcribe_stream_params_init(&sp);
             sp.commit_policy = (transcribe_stream_commit_policy)streamOptions.CommitPolicy;
             sp.stable_prefix_agreement_n = streamOptions.StablePrefixAgreement;
+            transcribe_parakeet_stream_ext pExt = default;
+            transcribe_parakeet_buffered_stream_ext pbExt = default;
+            transcribe_moonshine_streaming_stream_ext mExt = default;
+            transcribe_voxtral_realtime_stream_ext vExt = default;
+            ApplyStreamExtension(streamOptions.Extension, ref sp, &pExt, &pbExt, &mExt, &vExt);
+
             var st = Interop.ToStatus(NativeMethods.transcribe_stream_begin(_session, &runParams, &sp));
             Interop.Check(st, "stream begin");
         }
@@ -205,6 +251,10 @@ public sealed unsafe class Session : IDisposable
         {
             ClearAbort();
             throw;
+        }
+        finally
+        {
+            if (pinnedPromptTokens.IsAllocated) pinnedPromptTokens.Free();
         }
         // Abort callback stays installed while stream is active; cleared on stream end/dispose.
     }
@@ -381,6 +431,70 @@ public sealed unsafe class Session : IDisposable
         p.vocabulary = strings.AddStringArray(options.Vocabulary, out var nVocab);
         p.n_vocabulary = nVocab;
         return p;
+    }
+
+    private static void ApplyRunExtension(RunExtension? ext, ref transcribe_run_params p, NativeStrings strings, transcribe_whisper_run_ext* whisper, ref GCHandle pinnedPromptTokens)
+    {
+        if (ext is null) return;
+        if (ext is WhisperRunExtension w)
+        {
+            NativeMethods.transcribe_whisper_run_ext_init(whisper);
+            if (w.InitialPrompt is not null) whisper->initial_prompt = strings.AddString(w.InitialPrompt);
+            if (w.PromptTokens is { Length: > 0 } pt)
+            {
+                pinnedPromptTokens = GCHandle.Alloc(pt, GCHandleType.Pinned);
+                whisper->prompt_tokens = (int*)pinnedPromptTokens.AddrOfPinnedObject();
+                whisper->n_prompt_tokens = (nuint)pt.Length;
+            }
+            whisper->prompt_condition = (transcribe_whisper_prompt_condition)w.PromptCondition;
+            if (w.ConditionOnPrevTokens.HasValue) whisper->condition_on_prev_tokens = (byte)(w.ConditionOnPrevTokens.Value ? 1 : 0);
+            if (w.MaxPrevContextTokens.HasValue) whisper->max_prev_context_tokens = w.MaxPrevContextTokens.Value;
+            if (w.Temperature.HasValue) whisper->temperature = w.Temperature.Value;
+            if (w.TemperatureInc.HasValue) whisper->temperature_inc = w.TemperatureInc.Value;
+            if (w.CompressionRatioThreshold.HasValue) whisper->compression_ratio_thold = w.CompressionRatioThreshold.Value;
+            if (w.LogprobThreshold.HasValue) whisper->logprob_thold = w.LogprobThreshold.Value;
+            if (w.NoSpeechThreshold.HasValue) whisper->no_speech_thold = w.NoSpeechThreshold.Value;
+            if (w.Seed.HasValue) whisper->seed = w.Seed.Value;
+            if (w.MaxInitialTimestamp.HasValue) whisper->max_initial_timestamp = w.MaxInitialTimestamp.Value;
+            p.family = &whisper->ext;
+            return;
+        }
+        throw new NotSupportedException($"Run extension type '{ext.GetType().Name}' is not supported.");
+    }
+
+    private static void ApplyStreamExtension(StreamExtension? ext, ref transcribe_stream_params p,
+        transcribe_parakeet_stream_ext* parakeet, transcribe_parakeet_buffered_stream_ext* parakeetBuffered,
+        transcribe_moonshine_streaming_stream_ext* moonshine, transcribe_voxtral_realtime_stream_ext* voxtral)
+    {
+        if (ext is null) return;
+        switch (ext)
+        {
+            case ParakeetStreamExtension x:
+                NativeMethods.transcribe_parakeet_stream_ext_init(parakeet);
+                parakeet->att_context_right = x.AttContextRight;
+                p.family = &parakeet->ext;
+                return;
+            case ParakeetBufferedStreamExtension x:
+                NativeMethods.transcribe_parakeet_buffered_stream_ext_init(parakeetBuffered);
+                parakeetBuffered->left_ms = x.LeftMs;
+                parakeetBuffered->chunk_ms = x.ChunkMs;
+                parakeetBuffered->right_ms = x.RightMs;
+                p.family = &parakeetBuffered->ext;
+                return;
+            case MoonshineStreamingExtension x:
+                NativeMethods.transcribe_moonshine_streaming_stream_ext_init(moonshine);
+                moonshine->min_decode_interval_ms = x.MinDecodeIntervalMs;
+                p.family = &moonshine->ext;
+                return;
+            case VoxtralRealtimeStreamExtension x:
+                NativeMethods.transcribe_voxtral_realtime_stream_ext_init(voxtral);
+                voxtral->num_delay_tokens = x.NumDelayTokens;
+                voxtral->min_decode_interval_ms = x.MinDecodeIntervalMs;
+                p.family = &voxtral->ext;
+                return;
+            default:
+                throw new NotSupportedException($"Stream extension type '{ext.GetType().Name}' is not supported.");
+        }
     }
 
     private void InstallAbort(CancellationToken token)

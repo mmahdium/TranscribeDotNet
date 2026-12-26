@@ -580,6 +580,55 @@ internal partial struct transcribe_speaker_segment
     public float p;
 }
 
+internal partial struct transcribe_diarize_session
+{
+}
+
+internal partial struct transcribe_diarize_info
+{
+    [NativeTypeName("uint64_t")]
+    public ulong struct_size;
+
+    [NativeTypeName("int32_t")]
+    public int sample_rate;
+
+    [NativeTypeName("int32_t")]
+    public int max_speakers;
+
+    [NativeTypeName("_Bool")]
+    public byte supports_streaming;
+}
+
+internal partial struct transcribe_diarize_session_params
+{
+    [NativeTypeName("uint64_t")]
+    public ulong struct_size;
+
+    [NativeTypeName("int32_t")]
+    public int n_threads;
+}
+
+internal unsafe partial struct transcribe_diarize_params
+{
+    [NativeTypeName("uint64_t")]
+    public ulong struct_size;
+
+    [NativeTypeName("const struct transcribe_ext *")]
+    public transcribe_ext* family;
+}
+
+internal partial struct transcribe_diarize_result
+{
+    [NativeTypeName("uint64_t")]
+    public ulong struct_size;
+
+    [NativeTypeName("int64_t")]
+    public long processed_ms;
+
+    [NativeTypeName("int32_t")]
+    public int n_segments;
+}
+
 internal partial struct transcribe_langid_session
 {
 }
@@ -653,11 +702,79 @@ internal unsafe partial struct transcribe_langid_candidate
     public float logit;
 }
 
-internal partial struct transcribe_diarize_session
+internal partial struct transcribe_moonshine_streaming_stream_ext
+{
+    [NativeTypeName("struct transcribe_ext")]
+    public transcribe_ext ext;
+
+    [NativeTypeName("int32_t")]
+    public int min_decode_interval_ms;
+}
+
+[NativeTypeName("unsigned int")]
+internal enum transcribe_nemotron3_diar_preset : uint
+{
+    TRANSCRIBE_NEMOTRON3_DIAR_PRESET_DEFAULT = 0,
+    TRANSCRIBE_NEMOTRON3_DIAR_PRESET_VERY_HIGH_LATENCY = 1,
+    TRANSCRIBE_NEMOTRON3_DIAR_PRESET_LOW_LATENCY = 2,
+    TRANSCRIBE_NEMOTRON3_DIAR_PRESET_VERY_LOW_LATENCY = 3,
+    TRANSCRIBE_NEMOTRON3_DIAR_PRESET_ULTRA_LOW_LATENCY = 4,
+}
+
+internal partial struct transcribe_nemotron3_diar_diarize_ext
+{
+    [NativeTypeName("struct transcribe_ext")]
+    public transcribe_ext ext;
+
+    public transcribe_nemotron3_diar_preset preset;
+}
+
+internal partial struct transcribe_parakeet_stream_ext
+{
+    [NativeTypeName("struct transcribe_ext")]
+    public transcribe_ext ext;
+
+    [NativeTypeName("int32_t")]
+    public int att_context_right;
+}
+
+internal partial struct transcribe_parakeet_buffered_stream_ext
+{
+    [NativeTypeName("struct transcribe_ext")]
+    public transcribe_ext ext;
+
+    [NativeTypeName("int32_t")]
+    public int left_ms;
+
+    [NativeTypeName("int32_t")]
+    public int chunk_ms;
+
+    [NativeTypeName("int32_t")]
+    public int right_ms;
+}
+
+[NativeTypeName("unsigned int")]
+internal enum transcribe_sortformer_preset : uint
+{
+    TRANSCRIBE_SORTFORMER_PRESET_DEFAULT = 0,
+    TRANSCRIBE_SORTFORMER_PRESET_VERY_HIGH_LATENCY = 1,
+    TRANSCRIBE_SORTFORMER_PRESET_HIGH_LATENCY = 2,
+    TRANSCRIBE_SORTFORMER_PRESET_LOW_LATENCY = 3,
+}
+
+internal partial struct transcribe_sortformer_diarize_ext
+{
+    [NativeTypeName("struct transcribe_ext")]
+    public transcribe_ext ext;
+
+    public transcribe_sortformer_preset preset;
+}
+
+internal partial struct transcribe_turn_session
 {
 }
 
-internal partial struct transcribe_diarize_info
+internal partial struct transcribe_turn_info
 {
     [NativeTypeName("uint64_t")]
     public ulong struct_size;
@@ -666,13 +783,18 @@ internal partial struct transcribe_diarize_info
     public int sample_rate;
 
     [NativeTypeName("int32_t")]
-    public int max_speakers;
+    public int max_audio_ms;
+
+    [NativeTypeName("int32_t")]
+    public int frame_samples;
 
     [NativeTypeName("_Bool")]
-    public byte supports_streaming;
+    public byte has_speech;
+
+    public double threshold;
 }
 
-internal partial struct transcribe_diarize_session_params
+internal partial struct transcribe_turn_session_params
 {
     [NativeTypeName("uint64_t")]
     public ulong struct_size;
@@ -681,25 +803,35 @@ internal partial struct transcribe_diarize_session_params
     public int n_threads;
 }
 
-internal unsafe partial struct transcribe_diarize_params
+internal partial struct transcribe_turn_params
 {
     [NativeTypeName("uint64_t")]
     public ulong struct_size;
 
-    [NativeTypeName("const struct transcribe_ext *")]
-    public transcribe_ext* family;
+    public double threshold;
 }
 
-internal partial struct transcribe_diarize_result
+internal partial struct transcribe_turn_result
 {
     [NativeTypeName("uint64_t")]
     public ulong struct_size;
 
-    [NativeTypeName("int64_t")]
-    public long processed_ms;
+    public float p;
+
+    [NativeTypeName("_Bool")]
+    public byte ended;
 
     [NativeTypeName("int32_t")]
-    public int n_segments;
+    public int n_probs;
+
+    [NativeTypeName("int64_t")]
+    public long first_frame;
+
+    [NativeTypeName("int32_t")]
+    public int n_speech_probs;
+
+    [NativeTypeName("int64_t")]
+    public long speech_first_frame;
 }
 
 internal partial struct transcribe_vad_session
@@ -776,68 +908,88 @@ internal partial struct transcribe_vad_segment
     public long end_sample;
 }
 
-internal partial struct transcribe_turn_session
+internal partial struct transcribe_voxtral_realtime_stream_ext
 {
+    [NativeTypeName("struct transcribe_ext")]
+    public transcribe_ext ext;
+
+    [NativeTypeName("int32_t")]
+    public int num_delay_tokens;
+
+    [NativeTypeName("int32_t")]
+    public int min_decode_interval_ms;
 }
 
-internal partial struct transcribe_turn_info
+[NativeTypeName("unsigned int")]
+internal enum transcribe_whisper_prompt_condition : uint
 {
-    [NativeTypeName("uint64_t")]
-    public ulong struct_size;
+    TRANSCRIBE_WHISPER_PROMPT_FIRST_SEGMENT = 0,
+    TRANSCRIBE_WHISPER_PROMPT_ALL_SEGMENTS = 1,
+}
 
-    [NativeTypeName("int32_t")]
-    public int sample_rate;
+internal unsafe partial struct transcribe_whisper_run_ext
+{
+    [NativeTypeName("struct transcribe_ext")]
+    public transcribe_ext ext;
 
-    [NativeTypeName("int32_t")]
-    public int max_audio_ms;
+    [NativeTypeName("const char *")]
+    public sbyte* initial_prompt;
 
-    [NativeTypeName("int32_t")]
-    public int frame_samples;
+    [NativeTypeName("const int32_t *")]
+    public int* prompt_tokens;
+
+    [NativeTypeName("size_t")]
+    public nuint n_prompt_tokens;
+
+    [NativeTypeName("enum transcribe_whisper_prompt_condition")]
+    public transcribe_whisper_prompt_condition prompt_condition;
 
     [NativeTypeName("_Bool")]
-    public byte has_speech;
-
-    public double threshold;
-}
-
-internal partial struct transcribe_turn_session_params
-{
-    [NativeTypeName("uint64_t")]
-    public ulong struct_size;
+    public byte condition_on_prev_tokens;
 
     [NativeTypeName("int32_t")]
-    public int n_threads;
+    public int max_prev_context_tokens;
+
+    public float temperature;
+
+    public float temperature_inc;
+
+    public float compression_ratio_thold;
+
+    public float logprob_thold;
+
+    public float no_speech_thold;
+
+    [NativeTypeName("uint32_t")]
+    public uint seed;
+
+    public float max_initial_timestamp;
 }
 
-internal partial struct transcribe_turn_params
+internal partial struct transcribe_whisper_chunk_trace
 {
     [NativeTypeName("uint64_t")]
     public ulong struct_size;
 
-    public double threshold;
-}
+    [NativeTypeName("int64_t")]
+    public long t0_ms;
 
-internal partial struct transcribe_turn_result
-{
-    [NativeTypeName("uint64_t")]
-    public ulong struct_size;
+    [NativeTypeName("int64_t")]
+    public long t1_ms;
 
-    public float p;
+    public float temperature_used;
+
+    public float compression_ratio;
+
+    public float avg_logprob;
+
+    public float no_speech_prob;
 
     [NativeTypeName("_Bool")]
-    public byte ended;
+    public byte no_speech_triggered;
 
     [NativeTypeName("int32_t")]
-    public int n_probs;
-
-    [NativeTypeName("int64_t")]
-    public long first_frame;
-
-    [NativeTypeName("int32_t")]
-    public int n_speech_probs;
-
-    [NativeTypeName("int64_t")]
-    public long speech_first_frame;
+    public int n_fallbacks;
 }
 
 internal static unsafe partial class NativeMethods
@@ -1151,57 +1303,6 @@ internal static unsafe partial class NativeMethods
     public static extern transcribe_status transcribe_batch_get_timings([NativeTypeName("const struct transcribe_session *")] transcribe_session* session, int i, [NativeTypeName("struct transcribe_timings *")] transcribe_timings* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_langid_info_init([NativeTypeName("struct transcribe_langid_info *")] transcribe_langid_info* @out);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_langid_session_params_init([NativeTypeName("struct transcribe_langid_session_params *")] transcribe_langid_session_params* @params);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_langid_params_init([NativeTypeName("struct transcribe_langid_params *")] transcribe_langid_params* @params);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_langid_result_init([NativeTypeName("struct transcribe_langid_result *")] transcribe_langid_result* @out);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_langid_candidate_init([NativeTypeName("struct transcribe_langid_candidate *")] transcribe_langid_candidate* @out);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_langid_get_info([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("struct transcribe_langid_info *")] transcribe_langid_info* @out);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: NativeTypeName("const char *")]
-    public static extern sbyte* transcribe_langid_label_code([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("int32_t")] int i);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: NativeTypeName("const char *")]
-    public static extern sbyte* transcribe_langid_label_name([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("int32_t")] int i);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: NativeTypeName("int32_t")]
-    public static extern int transcribe_langid_label_index([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("const char *")] sbyte* code_or_alias);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_langid_session_init([NativeTypeName("struct transcribe_model *")] transcribe_model* model, [NativeTypeName("const struct transcribe_langid_session_params *")] transcribe_langid_session_params* @params, [NativeTypeName("struct transcribe_langid_session **")] transcribe_langid_session** out_session);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_langid_session_free([NativeTypeName("struct transcribe_langid_session *")] transcribe_langid_session* session);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_langid_set_abort_callback([NativeTypeName("struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("transcribe_abort_callback")] delegate* unmanaged[Cdecl]<void*, byte> cb, void* user_data);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_langid_run([NativeTypeName("struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("const float *")] float* pcm, int n_samples, [NativeTypeName("const struct transcribe_langid_params *")] transcribe_langid_params* @params);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_langid_get_result([NativeTypeName("const struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("struct transcribe_langid_result *")] transcribe_langid_result* @out);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_langid_get_candidate([NativeTypeName("const struct transcribe_langid_session *")] transcribe_langid_session* session, int i, [NativeTypeName("struct transcribe_langid_candidate *")] transcribe_langid_candidate* @out);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_langid_get_timings([NativeTypeName("const struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("struct transcribe_timings *")] transcribe_timings* @out);
-
-    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void transcribe_diarize_info_init([NativeTypeName("struct transcribe_diarize_info *")] transcribe_diarize_info* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -1253,56 +1354,70 @@ internal static unsafe partial class NativeMethods
     public static extern transcribe_status transcribe_diarize_get_timings([NativeTypeName("const struct transcribe_diarize_session *")] transcribe_diarize_session* session, [NativeTypeName("struct transcribe_timings *")] transcribe_timings* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_info_init([NativeTypeName("struct transcribe_vad_info *")] transcribe_vad_info* @out);
+    public static extern void transcribe_langid_info_init([NativeTypeName("struct transcribe_langid_info *")] transcribe_langid_info* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_session_params_init([NativeTypeName("struct transcribe_vad_session_params *")] transcribe_vad_session_params* @params);
+    public static extern void transcribe_langid_session_params_init([NativeTypeName("struct transcribe_langid_session_params *")] transcribe_langid_session_params* @params);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_params_init([NativeTypeName("struct transcribe_vad_params *")] transcribe_vad_params* @params);
+    public static extern void transcribe_langid_params_init([NativeTypeName("struct transcribe_langid_params *")] transcribe_langid_params* @params);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_result_init([NativeTypeName("struct transcribe_vad_result *")] transcribe_vad_result* @out);
+    public static extern void transcribe_langid_result_init([NativeTypeName("struct transcribe_langid_result *")] transcribe_langid_result* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_segment_init([NativeTypeName("struct transcribe_vad_segment *")] transcribe_vad_segment* @out);
+    public static extern void transcribe_langid_candidate_init([NativeTypeName("struct transcribe_langid_candidate *")] transcribe_langid_candidate* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_get_info([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("struct transcribe_vad_info *")] transcribe_vad_info* @out);
+    public static extern transcribe_status transcribe_langid_get_info([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("struct transcribe_langid_info *")] transcribe_langid_info* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_session_init([NativeTypeName("struct transcribe_model *")] transcribe_model* model, [NativeTypeName("const struct transcribe_vad_session_params *")] transcribe_vad_session_params* @params, [NativeTypeName("struct transcribe_vad_session **")] transcribe_vad_session** out_session);
+    [return: NativeTypeName("const char *")]
+    public static extern sbyte* transcribe_langid_label_code([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("int32_t")] int i);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_session_free([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session);
+    [return: NativeTypeName("const char *")]
+    public static extern sbyte* transcribe_langid_label_name([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("int32_t")] int i);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_set_abort_callback([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("transcribe_abort_callback")] delegate* unmanaged[Cdecl]<void*, byte> cb, void* user_data);
+    [return: NativeTypeName("int32_t")]
+    public static extern int transcribe_langid_label_index([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("const char *")] sbyte* code_or_alias);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_run([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("const float *")] float* pcm, int n_samples, [NativeTypeName("const struct transcribe_vad_params *")] transcribe_vad_params* @params);
+    public static extern transcribe_status transcribe_langid_session_init([NativeTypeName("struct transcribe_model *")] transcribe_model* model, [NativeTypeName("const struct transcribe_langid_session_params *")] transcribe_langid_session_params* @params, [NativeTypeName("struct transcribe_langid_session **")] transcribe_langid_session** out_session);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_stream_feed([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("const float *")] float* pcm, int n_samples);
+    public static extern void transcribe_langid_session_free([NativeTypeName("struct transcribe_langid_session *")] transcribe_langid_session* session);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_stream_flush([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session);
+    public static extern void transcribe_langid_set_abort_callback([NativeTypeName("struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("transcribe_abort_callback")] delegate* unmanaged[Cdecl]<void*, byte> cb, void* user_data);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void transcribe_vad_stream_reset([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session);
+    public static extern transcribe_status transcribe_langid_run([NativeTypeName("struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("const float *")] float* pcm, int n_samples, [NativeTypeName("const struct transcribe_langid_params *")] transcribe_langid_params* @params);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_get_result([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("struct transcribe_vad_result *")] transcribe_vad_result* @out);
+    public static extern transcribe_status transcribe_langid_get_result([NativeTypeName("const struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("struct transcribe_langid_result *")] transcribe_langid_result* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: NativeTypeName("const float *")]
-    public static extern float* transcribe_vad_probs([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session);
+    public static extern transcribe_status transcribe_langid_get_candidate([NativeTypeName("const struct transcribe_langid_session *")] transcribe_langid_session* session, int i, [NativeTypeName("struct transcribe_langid_candidate *")] transcribe_langid_candidate* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_get_segment([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session, int i, [NativeTypeName("struct transcribe_vad_segment *")] transcribe_vad_segment* @out);
+    public static extern transcribe_status transcribe_langid_get_timings([NativeTypeName("const struct transcribe_langid_session *")] transcribe_langid_session* session, [NativeTypeName("struct transcribe_timings *")] transcribe_timings* @out);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern transcribe_status transcribe_vad_get_timings([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("struct transcribe_timings *")] transcribe_timings* @out);
+    public static extern void transcribe_moonshine_streaming_stream_ext_init([NativeTypeName("struct transcribe_moonshine_streaming_stream_ext *")] transcribe_moonshine_streaming_stream_ext* ext);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_nemotron3_diar_diarize_ext_init([NativeTypeName("struct transcribe_nemotron3_diar_diarize_ext *")] transcribe_nemotron3_diar_diarize_ext* ext);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_parakeet_stream_ext_init([NativeTypeName("struct transcribe_parakeet_stream_ext *")] transcribe_parakeet_stream_ext* ext);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_parakeet_buffered_stream_ext_init([NativeTypeName("struct transcribe_parakeet_buffered_stream_ext *")] transcribe_parakeet_buffered_stream_ext* ext);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_sortformer_diarize_ext_init([NativeTypeName("struct transcribe_sortformer_diarize_ext *")] transcribe_sortformer_diarize_ext* ext);
 
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void transcribe_turn_info_init([NativeTypeName("struct transcribe_turn_info *")] transcribe_turn_info* @out);
@@ -1357,6 +1472,73 @@ internal static unsafe partial class NativeMethods
     [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern transcribe_status transcribe_turn_get_timings([NativeTypeName("const struct transcribe_turn_session *")] transcribe_turn_session* session, [NativeTypeName("struct transcribe_timings *")] transcribe_timings* @out);
 
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_info_init([NativeTypeName("struct transcribe_vad_info *")] transcribe_vad_info* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_session_params_init([NativeTypeName("struct transcribe_vad_session_params *")] transcribe_vad_session_params* @params);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_params_init([NativeTypeName("struct transcribe_vad_params *")] transcribe_vad_params* @params);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_result_init([NativeTypeName("struct transcribe_vad_result *")] transcribe_vad_result* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_segment_init([NativeTypeName("struct transcribe_vad_segment *")] transcribe_vad_segment* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_get_info([NativeTypeName("const struct transcribe_model *")] transcribe_model* model, [NativeTypeName("struct transcribe_vad_info *")] transcribe_vad_info* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_session_init([NativeTypeName("struct transcribe_model *")] transcribe_model* model, [NativeTypeName("const struct transcribe_vad_session_params *")] transcribe_vad_session_params* @params, [NativeTypeName("struct transcribe_vad_session **")] transcribe_vad_session** out_session);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_session_free([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_set_abort_callback([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("transcribe_abort_callback")] delegate* unmanaged[Cdecl]<void*, byte> cb, void* user_data);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_run([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("const float *")] float* pcm, int n_samples, [NativeTypeName("const struct transcribe_vad_params *")] transcribe_vad_params* @params);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_stream_feed([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("const float *")] float* pcm, int n_samples);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_stream_flush([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_vad_stream_reset([NativeTypeName("struct transcribe_vad_session *")] transcribe_vad_session* session);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_get_result([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("struct transcribe_vad_result *")] transcribe_vad_result* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("const float *")]
+    public static extern float* transcribe_vad_probs([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_get_segment([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session, int i, [NativeTypeName("struct transcribe_vad_segment *")] transcribe_vad_segment* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_vad_get_timings([NativeTypeName("const struct transcribe_vad_session *")] transcribe_vad_session* session, [NativeTypeName("struct transcribe_timings *")] transcribe_timings* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_voxtral_realtime_stream_ext_init([NativeTypeName("struct transcribe_voxtral_realtime_stream_ext *")] transcribe_voxtral_realtime_stream_ext* ext);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_whisper_run_ext_init([NativeTypeName("struct transcribe_whisper_run_ext *")] transcribe_whisper_run_ext* ext);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void transcribe_whisper_chunk_trace_init([NativeTypeName("struct transcribe_whisper_chunk_trace *")] transcribe_whisper_chunk_trace* @out);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern int transcribe_get_whisper_chunk_count([NativeTypeName("const struct transcribe_session *")] transcribe_session* session);
+
+    [DllImport("transcribe", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern transcribe_status transcribe_get_whisper_chunk_trace([NativeTypeName("const struct transcribe_session *")] transcribe_session* session, int i, [NativeTypeName("struct transcribe_whisper_chunk_trace *")] transcribe_whisper_chunk_trace* out_trace);
+
     [NativeTypeName("#define TRANSCRIBE_VERSION_MAJOR 0")]
     public const int TRANSCRIBE_VERSION_MAJOR = 0;
 
@@ -1392,6 +1574,33 @@ internal static unsafe partial class NativeMethods
 
     [NativeTypeName("#define TRANSCRIBE_BACKEND_MASK_ALL 0xFFFFFFFFu")]
     public const uint TRANSCRIBE_BACKEND_MASK_ALL = 0xFFFFFFFFU;
+
+    [NativeTypeName("#define TRANSCRIBE_EXT_KIND_MOONSHINE_STREAMING_STREAM 0x5453534Du")]
+    public const uint TRANSCRIBE_EXT_KIND_MOONSHINE_STREAMING_STREAM = 0x5453534DU;
+
+    [NativeTypeName("#define TRANSCRIBE_EXT_KIND_NEMOTRON3_DIAR_DIARIZE 0x4444334Eu")]
+    public const uint TRANSCRIBE_EXT_KIND_NEMOTRON3_DIAR_DIARIZE = 0x4444334EU;
+
+    [NativeTypeName("#define TRANSCRIBE_EXT_KIND_PARAKEET_STREAM 0x54534B50u")]
+    public const uint TRANSCRIBE_EXT_KIND_PARAKEET_STREAM = 0x54534B50U;
+
+    [NativeTypeName("#define TRANSCRIBE_EXT_KIND_PARAKEET_BUFFERED_STREAM 0x53424B50u")]
+    public const uint TRANSCRIBE_EXT_KIND_PARAKEET_BUFFERED_STREAM = 0x53424B50U;
+
+    [NativeTypeName("#define TRANSCRIBE_EXT_KIND_SORTFORMER_DIARIZE 0x52444653u")]
+    public const uint TRANSCRIBE_EXT_KIND_SORTFORMER_DIARIZE = 0x52444653U;
+
+    [NativeTypeName("#define TRANSCRIBE_EXT_KIND_VOXTRAL_REALTIME_STREAM 0x54535256u")]
+    public const uint TRANSCRIBE_EXT_KIND_VOXTRAL_REALTIME_STREAM = 0x54535256U;
+
+    [NativeTypeName("#define TRANSCRIBE_EXT_KIND_WHISPER_RUN 0x4E524857u")]
+    public const uint TRANSCRIBE_EXT_KIND_WHISPER_RUN = 0x4E524857U;
+
+    [NativeTypeName("#define TRANSCRIBE_WHISPER_THOLD_DISABLED ((float) INFINITY)")]
+    public static readonly float TRANSCRIBE_WHISPER_THOLD_DISABLED = float.PositiveInfinity;
+
+    [NativeTypeName("#define TRANSCRIBE_WHISPER_LOGPROB_DISABLED ((float) -INFINITY)")]
+    public static readonly float TRANSCRIBE_WHISPER_LOGPROB_DISABLED = float.NegativeInfinity;
 }
 
 /// <summary>Defines the type of a member as it was used in the native signature.</summary>

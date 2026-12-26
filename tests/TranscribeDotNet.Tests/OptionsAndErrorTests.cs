@@ -27,7 +27,35 @@ public class OptionsAndErrorTests
         Assert.False(o.KeepSpecialTags);
         Assert.Equal(-1, o.SpeculativeDrafts);
         Assert.Null(o.Vocabulary);
+        Assert.Null(o.Extension);
         Assert.Equal(default, o.CancellationToken);
+    }
+
+    [Fact]
+    public void StreamOptions_Defaults_AreStable()
+    {
+        var o = new StreamOptions();
+        Assert.Equal(TranscribeStreamCommitPolicy.Auto, o.CommitPolicy);
+        Assert.Equal(0u, o.StablePrefixAgreement);
+        Assert.Null(o.Extension);
+    }
+
+    [Fact]
+    public void ExtensionOptions_Defaults_AreStable()
+    {
+        var whisper = new WhisperRunExtension();
+        Assert.Null(whisper.InitialPrompt);
+        Assert.Null(whisper.PromptTokens);
+        Assert.Equal(WhisperPromptCondition.FirstSegment, whisper.PromptCondition);
+        Assert.Null(whisper.ConditionOnPrevTokens);
+        Assert.Null(whisper.Temperature);
+
+        Assert.Equal(-1, new ParakeetStreamExtension().AttContextRight);
+        Assert.Equal(-1, new ParakeetBufferedStreamExtension().LeftMs);
+        Assert.Equal(-1, new MoonshineStreamingExtension().MinDecodeIntervalMs);
+        Assert.Equal(-1, new VoxtralRealtimeStreamExtension().NumDelayTokens);
+        Assert.Equal(SortformerPreset.Default, new SortformerDiarizeExtension().Preset);
+        Assert.Equal(Nemotron3DiarPreset.Default, new Nemotron3DiarizeExtension().Preset);
     }
 
     [Fact]

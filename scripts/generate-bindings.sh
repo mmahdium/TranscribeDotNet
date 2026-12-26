@@ -23,22 +23,26 @@ if [[ -f "$abihash_file" && -f "$contract_cs" ]]; then
 fi
 
 cat > "$tmp_header" <<'H'
-#include "transcribe.h"
-#include "transcribe/langid.h"
-#include "transcribe/diarize.h"
-#include "transcribe/vad.h"
-#include "transcribe/turn.h"
+#include "transcribe/extensions.h"
 H
 
 pushd "$include_dir" >/dev/null
+set +e
 ClangSharpPInvokeGenerator \
   -f "$tmp_header" \
   -I "$include_dir" \
   -t transcribe.h \
-  -t transcribe/langid.h \
+  -t transcribe/extensions.h \
   -t transcribe/diarize.h \
-  -t transcribe/vad.h \
+  -t transcribe/langid.h \
+  -t transcribe/moonshine_streaming.h \
+  -t transcribe/nemotron3_diar.h \
+  -t transcribe/parakeet.h \
+  -t transcribe/sortformer.h \
   -t transcribe/turn.h \
+  -t transcribe/vad.h \
+  -t transcribe/voxtral_realtime.h \
+  -t transcribe/whisper.h \
   -n TranscribeDotNet.Native \
   -m NativeMethods \
   -o "$out" \
@@ -48,7 +52,16 @@ ClangSharpPInvokeGenerator \
   --generate file-scoped-namespaces helper-types macro-bindings \
   --with-access-specifier *=internal \
   -x c
+rc=$?
+set -e
 popd >/dev/null
+if [ $rc -ne 0 ] && [ ! -s "$out" ]; then
+  echo "ClangSharpPInvokeGenerator failed (exit $rc) and no output was generated." >&2
+  exit $rc
+fi
+if [ $rc -ne 0 ]; then
+  echo "ClangSharpPInvokeGenerator exited $rc (warnings); output was generated." >&2
+fi
 
 python3 - "$out" <<'PY'
 import sys
@@ -56,8 +69,14 @@ p = sys.argv[1]
 s = open(p).read()
 old = 'namespace TranscribeDotNet.Native;'
 if old in s and '#pragma warning disable CS0649' not in s:
-    open(p, 'w').write(s.replace(old, '#pragma warning disable CS0649\n' + old, 1))
+    s = s.replace(old, '#pragma warning disable CS0649\n' + old, 1)
     print('patched CS0649 pragma')
+# ClangSharp emits __builtin_inff() for INFINITY macros.
+s2 = s.replace('((float)(__builtin_inff()))', 'float.PositiveInfinity').replace('((float)(-(__builtin_inff())))', 'float.NegativeInfinity')
+if s2 != s:
+    print('patched INFINITY builtins')
+    s = s2
+open(p, 'w').write(s)
 PY
 
 echo "Generated $out"

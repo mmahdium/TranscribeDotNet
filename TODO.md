@@ -1,21 +1,21 @@
 # TODO
 
 ## API coverage
-- [ ] **Typed family extensions** (`whisper`/`parakeet`/`moonshine`/`voxtral`/`sortformer` etc.)
-  - Generate bindings for needed `include/transcribe/*.h` extension headers.
-  - Add small managed option objects that initialize native ext structs (`*_ext_init`) and pass through `run/stream` params.
-  - Keep generic/raw extension escape hatch internal unless needed.
-- [ ] **Async convenience wrappers**
-  - Add `Task`-based helpers (e.g. `RunAsync`) that run native calls off-thread and bridge `CancellationToken`.
-  - Do not make native calls pretend to be async; keep sync API as the core.
+- [x] **Typed family extensions** (`whisper`/`parakeet`/`moonshine`/`voxtral`/`sortformer` etc.)
+  - Generated bindings for extension headers (`extensions.h` umbrella).
+  - Managed option objects initialize native ext structs (`*_ext_init`) and pass through run/stream/diarize params.
+  - No generic/raw extension escape hatch exposed.
+- [x] **Async convenience wrappers**
+  - `Task` helpers (`RunAsync`/`RunBatchAsync`) run native calls off-thread and bridge `CancellationToken`.
+  - Sync API remains the core.
 
 ## Native/runtime packaging
 - [ ] **More runtime packages**
   - Add Linux CPU/CUDA/ROCm/Windows/macOS packages as builds become available.
   - Keep package naming consistent (`TranscribeDotNet.Runtime.<Rid>.<Backend>`).
-- [ ] **NuGet pack/publish workflow**
-  - Verify `dotnet pack` output, README/icon/license metadata, symbols/docs.
-  - Add release checklist (version bump, bindings regen, smoke tests, package test).
+- [x] **NuGet pack/publish workflow**
+  - `dotnet pack` verified; README/license metadata set; symbols (`snupkg`) enabled for managed package.
+  - Release checklist added to README; GitHub Actions trusted-publishing workflow publishes stable on Release / pre-release on manual dispatch.
 
 ## Quality
 - [ ] **Integration tests with real fixtures**

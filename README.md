@@ -126,6 +126,14 @@ Samples read WAV audio with `NAudio.Core` and resample to 16 kHz mono before cal
 dotnet build TranscribeDotNet.slnx -c Release
 ```
 
+## Release checklist
+
+- Bump `<Version>` in both `.csproj` files (managed + runtime package).
+- If the transcribe.cpp ABI changed: regenerate bindings, update `NativeContract.ExpectedVersion`/`ExpectedHeaderHash`, and update the native bundle URL in `.github/workflows/release.yml`.
+- `dotnet build TranscribeDotNet.slnx -c Release && dotnet test TranscribeDotNet.slnx -c Release`
+- Smoke test with a real native bundle + model.
+- Publish a GitHub Release tag `vX.Y.Z` (stable NuGet publish). Manual workflow dispatch publishes a `-dev.<sha>` pre-release.
+
 ## Regenerate bindings
 
 Bindings are generated from the upstream `transcribe.cpp` headers with ClangSharpPInvokeGenerator:
