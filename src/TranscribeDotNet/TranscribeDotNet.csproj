@@ -7,6 +7,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <IsAotCompatible>true</IsAotCompatible>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <PackageId>TranscribeDotNet</PackageId>
