@@ -171,4 +171,13 @@ public class LifecycleTests
         Assert.Throws<TranscribeBusyException>(() => turn.Feed(ReadOnlySpan<float>.Empty));
         Assert.Throws<TranscribeBusyException>(() => turn.Flush());
     }
+
+    [Fact]
+    public unsafe void LangIdRun_EmptyAllowedList_IsInvalidArgument()
+    {
+        var session = new LangIdSession(NewModelHandle(), null);
+
+        var ex = Assert.Throws<TranscribeException>(() => session.Run(ReadOnlySpan<float>.Empty, Array.Empty<string>()));
+        Assert.Equal(TranscribeStatus.InvalidArgument, ex.Status);
+    }
 }

@@ -60,3 +60,7 @@ Problems encountered during implementation and how they were fixed.
 ## 14) Role stream calls under an ASR lease
 - **Problem:** VAD, TURN and diarize feed and flush waited behind ASR stream compute instead of raising `Busy`, as `docs/bindings.md` requires. `DiarizeSession.BeginStream` took no lock.
 - **Fix:** Those calls use `EnterCompute`, which raises `TranscribeBusyException` under a lease. `BeginStream` takes the gate for the call.
+
+## 15) Empty `allowed` list in LangId
+- **Problem:** An empty list became a NULL pointer, which native reads as every label. `docs/bindings.md` requires `InvalidArgument`.
+- **Fix:** `LangIdSession.Run` throws before the native call. Pass `null` for every label.

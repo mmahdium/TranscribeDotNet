@@ -44,6 +44,9 @@ public sealed unsafe class LangIdSession : IDisposable
     public LangIdResult Run(ReadOnlySpan<float> pcm, IReadOnlyList<string>? allowed = null, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
+        // Native reads a NULL list as "every label"; the binding contract rejects an explicit empty list.
+        if (allowed is { Count: 0 })
+            throw new TranscribeException(TranscribeStatus.InvalidArgument, "langid run failed: 'allowed' is empty, pass null for every label (InvalidArgument).");
         _model.EnterCompute("A stream is active on this model; finish or reset it before langid run().");
         InstallAbort(cancellationToken);
         try

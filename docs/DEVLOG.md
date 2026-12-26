@@ -49,6 +49,7 @@ Short implementation diary for `TranscribeDotNet`.
 - Compute entry throws `ObjectDisposedException` on a disposed model and re-checks the session after taking the gate.
 - Stream lease: released only when the stream is no longer ACTIVE or already ended. `TranscribeStream` goes through `Session.Handle`, and the lease records its owning session.
 - VAD, TURN and diarize feed and flush raise `Busy` under an ASR stream lease. `DiarizeSession.BeginStream` takes the gate.
+- `LangIdSession.Run` rejects an empty `allowed` list with `InvalidArgument`.
 - Tests: native-free lifecycle tests in `LifecycleTests.cs`. Native smoke reruns in a sandbox: both crash scenarios exit 0 now, and `Dispose` waited for the in-flight run. Stream paths were not run against native, because no streaming-capable model was authorized for testing.
 
 ## Current state
