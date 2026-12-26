@@ -87,7 +87,7 @@ internal static class NativeLibraryLoader
         var runtimes = Path.Combine(dir, "runtimes");
         if (Directory.Exists(runtimes))
         {
-            foreach (var so in Directory.EnumerateFiles(runtimes, "libggml*.so*").OrderBy(p => p, StringComparer.Ordinal))
+            foreach (var so in Directory.EnumerateFiles(runtimes, "libggml*.so*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))
                 NativeLibrary.TryLoad(so, out _);
         }
     }
