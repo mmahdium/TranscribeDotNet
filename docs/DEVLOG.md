@@ -52,8 +52,14 @@ Short implementation diary for `TranscribeDotNet`.
 - `LangIdSession.Run` rejects an empty `allowed` list with `InvalidArgument`.
 - Tests: native-free lifecycle tests in `LifecycleTests.cs`. Native smoke reruns in a sandbox: both crash scenarios exit 0 now, and `Dispose` waited for the in-flight run. Stream paths were not run against native, because no streaming-capable model was authorized for testing.
 
+## 2026-12-27 Samples: Native AOT and streaming input
+- Samples share `samples/Directory.Build.props` (`net11.0`, `PublishAot`). Each publishes to a native binary with zero IL warnings. The published binaries ran against the local Vulkan bundle and the whisper-large-v3-turbo model: `TranscribeSample` transcribed the full 124.6 s WAV (411 words) in about 5 s, `StreamingSample` took its fallback because the model cannot stream, and `LangIdSample` stopped at `UnsupportedRole` on the ASR model. No LANGID model was authorized for testing, so LangId inference was not run.
+- The loader's resolver works under Native AOT (`TRANSCRIBE_ARTIFACT_DIR`), so the library needed no change.
+- Removed `--artifact-dir` from the samples. It only reached `transcribe_init_backends` and could not make the loader find the library, so a run with that flag alone failed with `DllNotFoundException`.
+- `StreamingSample` decodes and feeds the file in one-second chunks instead of loading it into one array first. Its feed loop was not run against native, because no streaming-capable model was authorized for testing.
+
 ## Current state
 - Works for ASR and LangId with real local models on Linux x64 Vulkan.
 - Diarize/VAD/TURN wrappers implemented but not end-to-end tested with real role models.
 - ASR stream paths (`TranscribeStream`) are covered by native-free tests only. The local whisper model reports no streaming support.
-- Core library remains dependency-free; samples use `NAudio.Core`.
+- Core library remains dependency-free; samples use `NAudio.Core` and publish as Native AOT binaries.

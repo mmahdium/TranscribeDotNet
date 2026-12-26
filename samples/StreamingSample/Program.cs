@@ -1,54 +1,48 @@
-// Streaming ASR example: feed audio in chunks and observe committed/tentative text.
+// Streams a WAV file into a transcription stream one second at a time and prints the text as it commits.
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using TranscribeDotNet;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: StreamingSample <model.gguf|model.bin> <audio.wav> [--artifact-dir <dir>] [--lang <code>]");
+    Console.Error.WriteLine("Usage: StreamingSample <model.gguf|model.bin> <audio.wav> [--lang <code>]");
     return 2;
 }
 
 var modelPath = args[0];
 var audioPath = args[1];
-string? artifactDir = null;
 string? language = null;
 
 for (var i = 2; i < args.Length; i++)
 {
     switch (args[i])
     {
-        case "--artifact-dir" when i + 1 < args.Length:
-            artifactDir = args[++i];
-            break;
         case "--lang" when i + 1 < args.Length:
             language = args[++i];
             break;
+        default:
+            Console.Error.WriteLine($"Unknown or incomplete option: {args[i]}");
+            return 2;
     }
 }
 
-if (artifactDir is not null)
-    TranscribeRuntime.InitBackends(artifactDir);
-else
-    TranscribeRuntime.InitBackends();
+TranscribeRuntime.InitBackends();
 
 using var model = Model.Load(modelPath);
 Console.Error.WriteLine($"model: arch={model.Arch} variant={model.Variant} backend={model.BackendName}");
 
-var pcm = ReadWav16kMono(audioPath);
 using var session = model.CreateSession();
 
 try
 {
     using var stream = session.BeginStream(new RunOptions { Language = language });
 
-    const int chunkSamples = 16000; // 1 second
-    for (var offset = 0; offset < pcm.Length; offset += chunkSamples)
+    foreach (var chunk in ReadChunks16kMono(audioPath))
     {
-        var count = Math.Min(chunkSamples, pcm.Length - offset);
-        var update = stream.Feed(pcm.AsSpan(offset, count));
+        var update = stream.Feed(chunk);
         if (update.CommittedChanged || update.TentativeChanged)
         {
+            // GetText() returns owned strings; the GetTranscript() rows only stay valid until the next Feed.
             var text = stream.GetText();
             Console.Error.WriteLine($"[rev={update.Revision}] committed=\"{text.CommittedText}\" tentative=\"{text.TentativeText}\"");
         }
@@ -60,15 +54,15 @@ try
 }
 catch (TranscribeException ex) when (ex.Status == TranscribeStatus.NotImplemented)
 {
-    // Not all model/backend combinations support streaming.
+    // Not all models support streaming: run the whole file instead.
     Console.Error.WriteLine($"Streaming not supported: {ex.Message}");
-    Console.Error.WriteLine("Falling back to non-streaming run.");
+    var pcm = ReadChunks16kMono(audioPath).SelectMany(chunk => chunk).ToArray();
     Console.WriteLine(session.Run(pcm, new RunOptions { Language = language }).Text);
     return 0;
 }
 
-// transcribe.cpp expects 16 kHz mono float32 PCM in [-1, 1].
-static float[] ReadWav16kMono(string path)
+// Decodes a WAV file as 16 kHz mono float32 PCM in [-1, 1], one second per chunk.
+static IEnumerable<float[]> ReadChunks16kMono(string path)
 {
     using var reader = new WaveFileReader(path);
     ISampleProvider samples = reader.ToSampleProvider();
@@ -80,10 +74,8 @@ static float[] ReadWav16kMono(string path)
     if (samples.WaveFormat.SampleRate != 16000)
         samples = new WdlResamplingSampleProvider(samples, 16000);
 
-    var buffer = new float[4096];
-    var pcm = new List<float>();
+    var buffer = new float[16000];
     int read;
     while ((read = samples.Read(buffer.AsSpan())) > 0)
-        pcm.AddRange(buffer.AsSpan(0, read));
-    return pcm.ToArray();
+        yield return buffer[..read];
 }

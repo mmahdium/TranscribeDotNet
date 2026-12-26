@@ -64,3 +64,7 @@ Problems encountered during implementation and how they were fixed.
 ## 15) Empty `allowed` list in LangId
 - **Problem:** An empty list became a NULL pointer, which native reads as every label. `docs/bindings.md` requires `InvalidArgument`.
 - **Fix:** `LangIdSession.Run` throws before the native call. Pass `null` for every label.
+
+## 16) Samples could not find the native library with `--artifact-dir`
+- **Problem:** The samples took `--artifact-dir`, but it only reached `transcribe_init_backends`. The loader resolves the library before that call and only looks at `TRANSCRIBE_LIBRARY`, `TRANSCRIBE_ARTIFACT_DIR` and the default probing paths, so the flag alone ended in `DllNotFoundException`.
+- **Fix:** Removed the flag. The samples call `InitBackends()` and the loader alone finds the library.

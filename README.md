@@ -1,57 +1,43 @@
 # TranscribeDotNet
 
-.NET 11 bindings for [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (v0.6.0 C ABI).
+.NET 11 bindings for [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (speech-to-text) over the v0.6.0 C ABI.
 
-The managed package exposes a small, typed API over the native `libtranscribe` library. Native binaries are not downloaded at runtime.
+The package exposes a typed API over the native `libtranscribe` library. It never downloads native binaries.
 
 ## Status
 
-- Target: `net11.0`
-- Platform tested first: Linux x64 (Vulkan build)
-- v1 API: ASR (run/batch/streaming), language ID, diarization, VAD, turn detection
+- Targets `net11.0` and is Native AOT compatible.
+- Tested on Linux x64 with the Vulkan runtime.
+- The API covers ASR (run, batch and streaming), language ID, diarization, VAD and turn detection.
 
 ## Install
 
 ```bash
 dotnet add package TranscribeDotNet
-dotnet add package TranscribeDotNet.Runtime.LinuxX64.Vulkan # Linux x64 (CPU+Vulkan) native runtime
+dotnet add package TranscribeDotNet.Runtime.LinuxX64.Vulkan # Linux x64, CPU and Vulkan
 # or
-dotnet add package TranscribeDotNet.Runtime.LinuxX64.Cuda   # Linux x64 (CUDA) native runtime
+dotnet add package TranscribeDotNet.Runtime.LinuxX64.Cuda   # Linux x64, CUDA
 ```
 
-- [TranscribeDotNet on NuGet](https://www.nuget.org/packages/TranscribeDotNet)
-- [TranscribeDotNet.Runtime.LinuxX64.Vulkan on NuGet](https://www.nuget.org/packages/TranscribeDotNet.Runtime.LinuxX64.Vulkan) (native `libtranscribe` + `ggml` for Linux x64, CPU+Vulkan)
-- [TranscribeDotNet.Runtime.LinuxX64.Cuda on NuGet](https://www.nuget.org/packages/TranscribeDotNet.Runtime.LinuxX64.Cuda) (native `libtranscribe` + `ggml` for Linux x64, CUDA; requires compatible NVIDIA/CUDA drivers)
+- [TranscribeDotNet](https://www.nuget.org/packages/TranscribeDotNet): the managed library.
+- [TranscribeDotNet.Runtime.LinuxX64.Vulkan](https://www.nuget.org/packages/TranscribeDotNet.Runtime.LinuxX64.Vulkan): native `libtranscribe` and `ggml` for Linux x64, CPU and Vulkan.
+- [TranscribeDotNet.Runtime.LinuxX64.Cuda](https://www.nuget.org/packages/TranscribeDotNet.Runtime.LinuxX64.Cuda): native `libtranscribe` and `ggml` for Linux x64, CUDA. Needs a compatible NVIDIA driver.
 
-Runtime packages place native libraries under `runtimes/linux-x64/native/` so normal .NET probing works without `TRANSCRIBE_ARTIFACT_DIR`. You can also provide the native library yourself (see below).
+The runtime packages put the native libraries under `runtimes/linux-x64/native/`. .NET finds them without more configuration.
 
 ## Native library
 
-The loader resolves `libtranscribe` in this order:
+The loader searches for `libtranscribe` in this order:
 
-1. `TRANSCRIBE_LIBRARY` — full path to `libtranscribe.so` / `transcribe.dll` / `libtranscribe.dylib`
-2. `TRANSCRIBE_ARTIFACT_DIR` — directory containing `libtranscribe` and sibling `ggml` libs
-3. Normal .NET native probing (including `runtimes/<rid>/native/`)
+1. `TRANSCRIBE_LIBRARY` holds the full path to `libtranscribe.so`, `transcribe.dll` or `libtranscribe.dylib`.
+2. `TRANSCRIBE_ARTIFACT_DIR` holds a directory that contains `libtranscribe` and its sibling `ggml` libraries.
+3. Default .NET probing, which includes `runtimes/<rid>/native/`.
 
-For local development with a transcribe.cpp release bundle:
+To use a transcribe.cpp release bundle:
 
 ```bash
 export TRANSCRIBE_ARTIFACT_DIR=/path/to/transcribe-native-0.6.0-linux-x86_64-cpu-vulkan
 ```
-
-## Logging
-
-Native transcribe.cpp/ggml logs go to stderr by default. You can disable them or route them:
-
-```csharp
-using TranscribeDotNet;
-
-TranscribeLog.Disable();
-// or:
-TranscribeLog.SetCallback((level, message) => Console.Error.WriteLine($"[{level}] {message}"));
-```
-
-Set the callback before `TranscribeRuntime.InitBackends()` / model load to capture backend-loading logs. (Messages printed directly to stderr by GPU drivers are outside this callback.)
 
 ## Usage
 
@@ -60,27 +46,26 @@ using TranscribeDotNet;
 
 TranscribeRuntime.InitBackends(); // or InitBackends(artifactDir)
 
-using var model = Model.Load("/path/to/model.gguf"); // or: new ModelOptions { DeviceIndex = 0 }
+using var model = Model.Load("/path/to/model.gguf"); // or new ModelOptions { DeviceIndex = 0 }
 using var session = model.CreateSession();
 
 float[] pcm = /* 16 kHz mono float32 samples in [-1, 1] */;
-Transcript result = session.Run(pcm, new RunOptions
-{
-    Language = "en", // null = autodetect when supported
-});
-
-Console.WriteLine(result.Text);
+Console.WriteLine(session.Run(pcm, new RunOptions { Language = "en" }).Text);
 ```
+
+The library takes 16 kHz mono float32 PCM in [-1, 1]. `samples/TranscribeSample` shows how to decode and resample a WAV file with NAudio. A `null` language asks the model to detect it, when the model supports that.
 
 Streaming:
 
 ```csharp
 using var stream = session.BeginStream(new RunOptions(), new StreamOptions());
-stream.Feed(chunk1);
+stream.Feed(chunk1); // any non-empty chunk of PCM
 stream.Feed(chunk2);
 stream.FinalizeStream();
 Console.WriteLine(stream.GetText().CommittedText);
 ```
+
+`BeginStream` throws a `TranscribeException` with `Status == TranscribeStatus.NotImplemented` when the model cannot stream.
 
 Language ID (for a LANGID model):
 
@@ -95,26 +80,39 @@ foreach (var c in result.Candidates.Take(5))
 
 ## Samples
 
+Each sample is a console app published as a Native AOT binary:
+
 ```bash
-# ASR
-dotnet run --project samples/TranscribeSample -c Release -- \
-  /path/to/model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native
-
-# Streaming (falls back if the model has no streaming support)
-dotnet run --project samples/StreamingSample -c Release -- \
-  /path/to/model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native
-
-# Language ID
-dotnet run --project samples/LangIdSample -c Release -- \
-  /path/to/langid-model.gguf /path/to/audio.wav --artifact-dir /path/to/transcribe-native --allowed en,fa,de
+dotnet publish samples/TranscribeSample -c Release -r linux-x64
+./samples/TranscribeSample/bin/Release/net11.0/linux-x64/publish/TranscribeSample /path/to/model.gguf /path/to/audio.wav --lang en
 ```
 
-Samples read WAV audio with `NAudio.Core` and resample to 16 kHz mono before calling the library.
+`dotnet run --project samples/TranscribeSample -- <arguments>` also works.
+
+| Sample | Shows |
+| --- | --- |
+| `TranscribeSample` | Transcribes a WAV file with `Session.Run`. |
+| `StreamingSample` | Streams a WAV file into a `TranscribeStream` in one-second chunks and prints the committed and tentative text. Falls back to `Run` when the model cannot stream. |
+| `LangIdSample` | Identifies the language with a LANGID model and prints the scored candidates. `--allowed en,fa,de` restricts the decision to those labels. |
+
+All samples decode WAV with `NAudio.Core` and resample to 16 kHz mono. The loader finds the native library for them, so set `TRANSCRIBE_ARTIFACT_DIR` when you do not use a runtime package.
+
+## Logging
+
+Native transcribe.cpp and ggml logs go to stderr. Disable them or route them to a callback:
+
+```csharp
+TranscribeLog.Disable();
+// or
+TranscribeLog.SetCallback((level, message) => Console.Error.WriteLine($"[{level}] {message}"));
+```
+
+Call it before `TranscribeRuntime.InitBackends()` or the first model load to include backend-loading logs. GPU drivers that write to stderr directly are not affected.
 
 ## Development
 
-Build, pack, release, and binding regeneration notes: [BUILD.md](BUILD.md).
+Build, pack, release and binding regeneration notes are in [BUILD.md](BUILD.md).
 
 ## License
 
-MIT (same as transcribe.cpp). See [LICENSE](LICENSE).
+MIT, the same license as transcribe.cpp. See [LICENSE](LICENSE).

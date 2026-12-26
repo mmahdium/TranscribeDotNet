@@ -29,6 +29,7 @@ Goals:
 - `samples/TranscribeSample/` — minimal WAV ASR sample.
 - `samples/StreamingSample/` — streaming ASR sample.
 - `samples/LangIdSample/` — language ID sample.
+- `samples/Directory.Build.props` — shared sample settings, including `PublishAot` (samples publish as Native AOT binaries).
 - Samples may use third-party audio libs; the core library may not.
 - `tests/TranscribeDotNet.Tests/` — tests.
 - `scripts/generate-bindings.sh` — regenerates `NativeMethods.g.cs` from transcribe.cpp headers.
@@ -86,10 +87,11 @@ Goals:
   ```
 - Add/update tests for every behavior change that can be tested without native models (enum/status mapping, option validation, marshalling helpers, error mapping, result shaping).
 - For changes touching native interop/runtime loading, also run a real smoke test with a local native bundle and model when available.
-- Real smoke tests (examples):
+- Real smoke tests (examples). Publish the sample and run the published binary: a green `dotnet run` does not prove the Native AOT build works. The samples take no `--artifact-dir`; the loader alone finds the native library.
   ```bash
   export TRANSCRIBE_ARTIFACT_DIR=/path/to/transcribe-native-linux-x86_64-cpu-vulkan
-  dotnet run --project samples/TranscribeSample -c Release -- /path/to/model.gguf /path/to/audio.wav --artifact-dir "$TRANSCRIBE_ARTIFACT_DIR"
+  dotnet publish samples/TranscribeSample -c Release -r linux-x64
+  ./samples/TranscribeSample/bin/Release/net11.0/linux-x64/publish/TranscribeSample /path/to/model.gguf /path/to/audio.wav
   ```
 - LangId/VAD/diarize/turn end-to-end tests require matching role models; if unavailable, verify role creation + `UnsupportedRole` behavior and state that end-to-end model inference was not run.
 - Never commit model files, audio test fixtures with unclear license, or native binaries.
