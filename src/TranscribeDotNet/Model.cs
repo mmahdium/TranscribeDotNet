@@ -8,10 +8,10 @@ public sealed unsafe class Model : IDisposable
 {
     private readonly object _gate = new();
     private transcribe_model* _model;
-    private bool _streamLease;
+    private Session? _streamLease; // session holding the model's single stream lease
     private int _disposed;
 
-    private Model(transcribe_model* model)
+    internal Model(transcribe_model* model)
     {
         _model = model;
     }
@@ -185,38 +185,46 @@ public sealed unsafe class Model : IDisposable
 
     internal void EnterCompute(string busyMessage)
     {
-        Monitor.Enter(_gate);
-        if (_streamLease)
+        EnterGate();
+        if (_streamLease is not null)
         {
             Monitor.Exit(_gate);
             throw new TranscribeBusyException(busyMessage);
         }
     }
 
-    internal void EnterStreamCompute()
-    {
-        Monitor.Enter(_gate);
-    }
+    internal void EnterStreamCompute() => EnterGate();
 
     internal void ExitCompute() => Monitor.Exit(_gate);
 
-    internal void AcquireStreamLease()
+    internal void AcquireStreamLease(Session session)
     {
-        Monitor.Enter(_gate);
-        if (_streamLease)
+        EnterGate();
+        if (_streamLease is not null)
         {
             Monitor.Exit(_gate);
             throw new TranscribeBusyException("A stream is already active on this model; finish or reset it before starting another.");
         }
-        _streamLease = true;
+        _streamLease = session;
         Monitor.Exit(_gate);
     }
 
-    internal void ReleaseStreamLease()
+    internal void ReleaseStreamLease(Session session)
+    {
+        lock (_gate)
+        {
+            if (ReferenceEquals(_streamLease, session))
+                _streamLease = null;
+        }
+    }
+
+    // Compute on a disposed model would use freed native memory.
+    private void EnterGate()
     {
         Monitor.Enter(_gate);
-        _streamLease = false;
+        if (_disposed == 0) return;
         Monitor.Exit(_gate);
+        throw new ObjectDisposedException(nameof(Model));
     }
 
     public bool AcceptsExtension(TranscribeExtensionSlot slot, uint kind)

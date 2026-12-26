@@ -48,3 +48,15 @@ Problems encountered during implementation and how they were fixed.
 ## 11) Native contract/version mismatch protection
 - **Problem:** Need to avoid loading incompatible native binaries.
 - **Fix:** Loader validates `contract.json` (version + header_hash) when present before load and checks `transcribe_version()` after load as fallback. Expected values are pinned in `NativeContract`.
+
+## 12) Native frees raced in-flight compute
+- **Problem:** `Dispose` on sessions and streams freed native memory without waiting for the model gate. `session.Dispose()` during `RunAsync`, and `session.Run()` after `model.Dispose()`, crashed the process with a segmentation fault.
+- **Fix:** Session and stream `Dispose` take the model gate, so they wait for the in-flight call. A run that already started computes finishes and returns its result. Compute entry throws `ObjectDisposedException` on a disposed model and re-checks the session after taking the gate.
+
+## 13) Stream lease released too early, kept too long
+- **Problem:** `Feed` released the lease and the abort callback on rejected input, although native keeps the stream ACTIVE. `TranscribeStream` cached the session pointer, so it used freed memory after `Session.Dispose`, and it reset the session on `Dispose` even after the stream had ended.
+- **Fix:** The lease is released only when the stream is no longer ACTIVE or already ended. The stream reads the session handle through the session, which throws after disposal. The model lease records its owning session, so a stale stream cannot release another session's lease.
+
+## 14) Role stream calls under an ASR lease
+- **Problem:** VAD, TURN and diarize feed and flush waited behind ASR stream compute instead of raising `Busy`, as `docs/bindings.md` requires. `DiarizeSession.BeginStream` took no lock.
+- **Fix:** Those calls use `EnterCompute`, which raises `TranscribeBusyException` under a lease. `BeginStream` takes the gate for the call.

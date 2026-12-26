@@ -43,7 +43,16 @@ Short implementation diary for `TranscribeDotNet`.
 - Added `samples/LangIdSample` and `samples/StreamingSample`.
 - Streaming sample tested against whisper model: model reported streaming `NotImplemented`; sample falls back to normal run.
 
+## 2026-12-26 Lifecycle review fixes
+- Reviewed the binding against `transcribe.h` and `docs/bindings.md`, then had a second pass judge the findings (WIKI 12 onward).
+- `Dispose` on every session type and on `TranscribeStream` now takes the model gate and waits for an in-flight call. Before, `session.Dispose()` during `RunAsync` and `session.Run()` after `model.Dispose()` crashed with a segmentation fault (exit 139).
+- Compute entry throws `ObjectDisposedException` on a disposed model and re-checks the session after taking the gate.
+- Stream lease: released only when the stream is no longer ACTIVE or already ended. `TranscribeStream` goes through `Session.Handle`, and the lease records its owning session.
+- VAD, TURN and diarize feed and flush raise `Busy` under an ASR stream lease. `DiarizeSession.BeginStream` takes the gate.
+- Tests: native-free lifecycle tests in `LifecycleTests.cs`. Native smoke reruns in a sandbox: both crash scenarios exit 0 now, and `Dispose` waited for the in-flight run. Stream paths were not run against native, because no streaming-capable model was authorized for testing.
+
 ## Current state
 - Works for ASR and LangId with real local models on Linux x64 Vulkan.
 - Diarize/VAD/TURN wrappers implemented but not end-to-end tested with real role models.
+- ASR stream paths (`TranscribeStream`) are covered by native-free tests only. The local whisper model reports no streaming support.
 - Core library remains dependency-free; samples use `NAudio.Core`.

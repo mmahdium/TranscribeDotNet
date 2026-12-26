@@ -68,6 +68,7 @@ public sealed unsafe class VadSession : IDisposable
         InstallAbort(cancellationToken);
         try
         {
+            ThrowIfDisposed();
             fixed (float* pPcm = pcm)
             {
                 var p = BuildParams(options);
@@ -86,10 +87,11 @@ public sealed unsafe class VadSession : IDisposable
     public VadResult Feed(ReadOnlySpan<float> pcm, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        _model.EnterStreamCompute();
+        _model.EnterCompute("A stream is active on this model; finish or reset it before vad feed().");
         InstallAbort(cancellationToken);
         try
         {
+            ThrowIfDisposed();
             fixed (float* pPcm = pcm)
             {
                 var st = Interop.ToStatus(NativeMethods.transcribe_vad_stream_feed(_session, pPcm, pcm.Length));
@@ -107,10 +109,11 @@ public sealed unsafe class VadSession : IDisposable
     public VadResult Flush(CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        _model.EnterStreamCompute();
+        _model.EnterCompute("A stream is active on this model; finish or reset it before vad flush().");
         InstallAbort(cancellationToken);
         try
         {
+            ThrowIfDisposed();
             var st = Interop.ToStatus(NativeMethods.transcribe_vad_stream_flush(_session));
             Interop.Check(st, "vad stream flush");
             return ReadResult(includeSegments: false);
@@ -220,11 +223,14 @@ public sealed unsafe class VadSession : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        ClearAbort();
-        if (_session is not null)
+        lock (_model.Gate) // waits for an in-flight run
         {
-            NativeMethods.transcribe_vad_session_free(_session);
-            _session = null;
+            ClearAbort();
+            if (_session is not null)
+            {
+                NativeMethods.transcribe_vad_session_free(_session);
+                _session = null;
+            }
         }
         GC.SuppressFinalize(this);
     }

@@ -71,6 +71,7 @@ public sealed unsafe class TurnSession : IDisposable
         InstallAbort(cancellationToken);
         try
         {
+            ThrowIfDisposed();
             fixed (float* pPcm = pcm)
             {
                 var p = BuildParams(options);
@@ -89,10 +90,11 @@ public sealed unsafe class TurnSession : IDisposable
     public TurnResult Feed(ReadOnlySpan<float> pcm, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        _model.EnterStreamCompute();
+        _model.EnterCompute("A stream is active on this model; finish or reset it before turn feed().");
         InstallAbort(cancellationToken);
         try
         {
+            ThrowIfDisposed();
             fixed (float* pPcm = pcm)
             {
                 var st = Interop.ToStatus(NativeMethods.transcribe_turn_stream_feed(_session, pPcm, pcm.Length));
@@ -110,10 +112,11 @@ public sealed unsafe class TurnSession : IDisposable
     public TurnResult Flush(CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        _model.EnterStreamCompute();
+        _model.EnterCompute("A stream is active on this model; finish or reset it before turn flush().");
         InstallAbort(cancellationToken);
         try
         {
+            ThrowIfDisposed();
             var st = Interop.ToStatus(NativeMethods.transcribe_turn_stream_flush(_session));
             Interop.Check(st, "turn stream flush");
             return ReadResult();
@@ -214,11 +217,14 @@ public sealed unsafe class TurnSession : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        ClearAbort();
-        if (_session is not null)
+        lock (_model.Gate) // waits for an in-flight run
         {
-            NativeMethods.transcribe_turn_session_free(_session);
-            _session = null;
+            ClearAbort();
+            if (_session is not null)
+            {
+                NativeMethods.transcribe_turn_session_free(_session);
+                _session = null;
+            }
         }
         GC.SuppressFinalize(this);
     }

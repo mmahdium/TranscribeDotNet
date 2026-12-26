@@ -36,6 +36,12 @@ public sealed unsafe class Session : IDisposable
     public TranscribeTimings GetTimings()
     {
         ThrowIfDisposed();
+        return ReadTimings();
+    }
+
+    // No disposed check: an in-flight run reads its result while a concurrent Dispose waits for the gate.
+    private TranscribeTimings ReadTimings()
+    {
         transcribe_timings t;
         NativeMethods.transcribe_timings_init(&t);
         var st = Interop.ToStatus(NativeMethods.transcribe_get_timings(_session, &t));
@@ -71,6 +77,7 @@ public sealed unsafe class Session : IDisposable
         _model.EnterCompute("A stream is active on this model; finish or reset it before run().");
         try
         {
+            ThrowIfDisposed(); // disposal may have completed while this call waited for the model gate
             return RunCore(pcm, options);
         }
         finally
@@ -98,6 +105,7 @@ public sealed unsafe class Session : IDisposable
         _model.EnterCompute("A stream is active on this model; finish or reset it before runBatch().");
         try
         {
+            ThrowIfDisposed();
             return RunBatchCore(utterances, options);
         }
         finally
@@ -120,18 +128,20 @@ public sealed unsafe class Session : IDisposable
         ThrowIfDisposed();
         runOptions ??= new RunOptions();
         streamOptions ??= new StreamOptions();
-        _model.AcquireStreamLease();
+        _model.AcquireStreamLease(this);
         try
         {
             BeginStreamNative(runOptions, streamOptions);
-            return new TranscribeStream(_model, this, _session);
+            return new TranscribeStream(_model, this);
         }
         catch
         {
-            _model.ReleaseStreamLease();
+            _model.ReleaseStreamLease(this);
             throw;
         }
     }
+
+    internal bool IsDisposed => _disposed != 0;
 
     internal transcribe_session* Handle
     {
@@ -279,7 +289,7 @@ public sealed unsafe class Session : IDisposable
     internal void EndStream()
     {
         ClearAbort();
-        _model.ReleaseStreamLease();
+        _model.ReleaseStreamLease(this);
     }
 
     private Transcript HandleRunStatus(TranscribeStatus st, string context)
@@ -303,7 +313,7 @@ public sealed unsafe class Session : IDisposable
         var words = ReadWords();
         var tokens = ReadTokens();
         var speakers = ReadSpeakerSegments();
-        var timings = GetTimings();
+        var timings = ReadTimings();
         var lang = Interop.PtrToNullableStringUTF8(NativeMethods.transcribe_detected_language(_session));
         return new Transcript
         {
@@ -555,11 +565,15 @@ public sealed unsafe class Session : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        ClearAbort();
-        if (_session is not null)
+        lock (_model.Gate) // waits for an in-flight run: freeing the native session under it crashes
         {
-            NativeMethods.transcribe_session_free(_session);
-            _session = null;
+            ClearAbort();
+            _model.ReleaseStreamLease(this); // ends a stream this session still holds
+            if (_session is not null)
+            {
+                NativeMethods.transcribe_session_free(_session);
+                _session = null;
+            }
         }
         GC.SuppressFinalize(this);
     }

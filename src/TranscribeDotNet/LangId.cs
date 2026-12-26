@@ -48,6 +48,7 @@ public sealed unsafe class LangIdSession : IDisposable
         InstallAbort(cancellationToken);
         try
         {
+            ThrowIfDisposed();
             fixed (float* pPcm = pcm)
             using (var strings = new NativeStrings())
             {
@@ -145,11 +146,14 @@ public sealed unsafe class LangIdSession : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        ClearAbort();
-        if (_session is not null)
+        lock (_model.Gate) // waits for an in-flight run
         {
-            NativeMethods.transcribe_langid_session_free(_session);
-            _session = null;
+            ClearAbort();
+            if (_session is not null)
+            {
+                NativeMethods.transcribe_langid_session_free(_session);
+                _session = null;
+            }
         }
         GC.SuppressFinalize(this);
     }
