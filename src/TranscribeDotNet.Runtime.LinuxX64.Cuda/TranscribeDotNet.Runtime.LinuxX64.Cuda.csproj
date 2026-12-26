@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);NU5128;NU5132</NoWarn>
+
+    <PackageId>TranscribeDotNet.Runtime.LinuxX64.Cuda</PackageId>
+    <Version>0.6.0</Version>
+    <Authors>mmahdium</Authors>
+    <Description>Linux x64 (CUDA) native runtime for TranscribeDotNet/transcribe.cpp. Contains libtranscribe and ggml native libraries.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/mmahdium/TranscribeDotNet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/mmahdium/TranscribeDotNet</PackageProjectUrl>
+    <PackageTags>transcribe;transcription;speech-to-text;asr;whisper;ggml;native;linux-x64;cuda</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- CI-friendly: pass -p:NativeArtifactDir=/path/to/extracted-bundle (or set TRANSCRIBE_ARTIFACT_DIR). -->
+    <NativeArtifactDir Condition="'$(NativeArtifactDir)' == ''">$(TRANSCRIBE_ARTIFACT_DIR)</NativeArtifactDir>
+    <_NativeArtifactDir Condition="'$(NativeArtifactDir)' != ''">$([MSBuild]::EnsureTrailingSlash($([MSBuild]::NormalizePath('$(NativeArtifactDir)'))))</_NativeArtifactDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(_NativeArtifactDir)' != ''">
+    <_NativeLibs Include="$(_NativeArtifactDir)libtranscribe.so*" />
+    <_NativeLibs Include="$(_NativeArtifactDir)libggml*.so*" />
+    <None Include="@(_NativeLibs)" Pack="true" PackagePath="runtimes/linux-x64/native/" />
+    <None Include="$(_NativeArtifactDir)contract.json" Pack="true" PackagePath="runtimes/linux-x64/native/" />
+    <None Include="$(_NativeArtifactDir)licenses/**" Pack="true" PackagePath="runtimes/linux-x64/native/licenses/" />
+  </ItemGroup>
+
+  <Target Name="ValidateNativeArtifactDir" BeforeTargets="GenerateNuspec">
+    <Error Condition="'$(_NativeArtifactDir)' == ''" Text="NativeArtifactDir is required. Pass -p:NativeArtifactDir=/path/to/transcribe-native-linux-x86_64-cuda or set TRANSCRIBE_ARTIFACT_DIR." />
+    <Error Condition="!Exists('$(_NativeArtifactDir)')" Text="NativeArtifactDir '$(_NativeArtifactDir)' does not exist." />
+    <Error Condition="!Exists('$(_NativeArtifactDir)libtranscribe.so')" Text="libtranscribe.so not found in '$(_NativeArtifactDir)'." />
+    <Error Condition="!Exists('$(_NativeArtifactDir)contract.json')" Text="contract.json not found in '$(_NativeArtifactDir)'." />
+  </Target>
+</Project>

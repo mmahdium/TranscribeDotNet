@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 env:
-  NATIVE_BUNDLE_URL: https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-linux-x86_64-cpu-vulkan.tar.gz
+  NATIVE_VULKAN_BUNDLE_URL: https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-linux-x86_64-cpu-vulkan.tar.gz
+  NATIVE_CUDA_BUNDLE_URL: https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-linux-x86_64-cuda.tar.gz
 
 jobs:
   publish:
@@ -46,27 +47,36 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version: $version"
 
-      - name: Download native runtime bundle
+      - name: Download native runtime bundles
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL --retry 3 -o /tmp/transcribe-native.tar.gz "$NATIVE_BUNDLE_URL"
-          mkdir -p /tmp/transcribe-native
-          tar -xzf /tmp/transcribe-native.tar.gz -C /tmp/transcribe-native
-          native_dir="$(find /tmp/transcribe-native -type f -name 'libtranscribe.so' -printf '%h\n' -quit)"
-          if [ -z "$native_dir" ]; then
-            echo "libtranscribe.so not found in extracted bundle" >&2
-            exit 1
-          fi
-          echo "NATIVE_ARTIFACT_DIR=$native_dir" >> "$GITHUB_ENV"
-          echo "Using native artifact dir: $native_dir"
+          download_bundle() {
+            local url="$1" out="$2"
+            curl -fL --retry 3 -o "/tmp/${out}.tar.gz" "$url"
+            mkdir -p "/tmp/${out}"
+            tar -xzf "/tmp/${out}.tar.gz" -C "/tmp/${out}"
+            local dir
+            dir="$(find "/tmp/${out}" -type f -name 'libtranscribe.so' -printf '%h\n' -quit)"
+            if [ -z "$dir" ]; then
+              echo "libtranscribe.so not found in $out" >&2
+              exit 1
+            fi
+            echo "$dir"
+          }
+          echo "VULKAN_NATIVE_DIR=$(download_bundle "$NATIVE_VULKAN_BUNDLE_URL" native-vulkan)" >> "$GITHUB_ENV"
+          echo "CUDA_NATIVE_DIR=$(download_bundle "$NATIVE_CUDA_BUNDLE_URL" native-cuda)" >> "$GITHUB_ENV"
 
       - name: Pack
         run: |
           dotnet pack src/TranscribeDotNet/TranscribeDotNet.csproj -c Release -o ./artifacts \
             -p:Version=${{ steps.version.outputs.version }}
           dotnet pack src/TranscribeDotNet.Runtime.LinuxX64.Vulkan/TranscribeDotNet.Runtime.LinuxX64.Vulkan.csproj -c Release \
-            -p:NativeArtifactDir="$NATIVE_ARTIFACT_DIR" \
+            -p:NativeArtifactDir="$VULKAN_NATIVE_DIR" \
+            -p:Version=${{ steps.version.outputs.version }} \
+            -o ./artifacts
+          dotnet pack src/TranscribeDotNet.Runtime.LinuxX64.Cuda/TranscribeDotNet.Runtime.LinuxX64.Cuda.csproj -c Release \
+            -p:NativeArtifactDir="$CUDA_NATIVE_DIR" \
             -p:Version=${{ steps.version.outputs.version }} \
             -o ./artifacts
 
