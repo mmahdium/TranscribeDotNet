@@ -29,6 +29,7 @@ Goals:
 - `samples/TranscribeSample/` — minimal WAV ASR sample.
 - `samples/StreamingSample/` — streaming ASR sample.
 - `samples/LangIdSample/` — language ID sample.
+- `samples/Mp3OggSample/` — MP3/Ogg/Opus sample (`NAudio.SoundFile`, needs the system libsndfile).
 - `samples/Directory.Build.props` — shared sample settings, including `PublishAot` (samples publish as Native AOT binaries).
 - Samples may use third-party audio libs; the core library may not.
 - `tests/TranscribeDotNet.Tests/` — tests.

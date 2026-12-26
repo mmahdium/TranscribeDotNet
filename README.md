@@ -92,10 +92,11 @@ dotnet publish samples/TranscribeSample -c Release -r linux-x64
 | Sample | Shows |
 | --- | --- |
 | `TranscribeSample` | Transcribes a WAV file with `Session.Run`. |
+| `Mp3OggSample` | Transcribes an MP3, Ogg Vorbis or Opus file. Decodes with `NAudio.SoundFile`, which wraps the system libsndfile. |
 | `StreamingSample` | Streams a WAV file into a `TranscribeStream` in one-second chunks and prints the committed and tentative text. Falls back to `Run` when the model cannot stream. |
 | `LangIdSample` | Identifies the language with a LANGID model and prints the scored candidates. `--allowed en,fa,de` restricts the decision to those labels. |
 
-All samples decode WAV with `NAudio.Core` and resample to 16 kHz mono. The loader finds the native library for them, so set `TRANSCRIBE_ARTIFACT_DIR` when you do not use a runtime package.
+The samples decode audio with NAudio and resample to 16 kHz mono. `Mp3OggSample` needs libsndfile 1.1 or later on the system. The loader finds the native library for all of them, so set `TRANSCRIBE_ARTIFACT_DIR` when you do not use a runtime package.
 
 ## Logging
 

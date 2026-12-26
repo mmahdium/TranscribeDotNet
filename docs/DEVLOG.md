@@ -58,8 +58,14 @@ Short implementation diary for `TranscribeDotNet`.
 - Removed `--artifact-dir` from the samples. It only reached `transcribe_init_backends` and could not make the loader find the library, so a run with that flag alone failed with `DllNotFoundException`.
 - `StreamingSample` decodes and feeds the file in one-second chunks instead of loading it into one array first. Its feed loop was not run against native, because no streaming-capable model was authorized for testing.
 
+## 2026-12-27 Review and compressed audio sample
+- Strict review with the .NET skills: one shared abort callback in `Interop` replaces five copies, `Model` and `TranscribeLog` use `System.Threading.Lock`, unused usings and redundant project settings are gone. Checked afterwards: 38 unit tests, a native cancel after 1 s raises `TranscribeAbortedException` and the session runs again (managed and Native AOT), `System.Threading.Lock` keeps the reentrancy the old `Monitor` code relied on, and the Vulkan runtime pack still packs.
+- Added `Mp3OggSample` on `NAudio.SoundFile` (`SoundFileReader`, system libsndfile 1.2.2). The Native AOT binary transcribes local MP3, Ogg Vorbis and Opus conversions of the test WAV to the same text.
+- No HTTP upload streaming sample. `SoundFileReader(Stream)` takes a non-seekable stream, but libsndfile then fails to open every container format: WAV "No 'data' chunk marker", MP3 "Format not recognised", Ogg and Opus "Seek attempted on unseekable file type". `WaveFileReader` needs seek too. Only raw PCM can be streamed in as it arrives.
+- Reviewer observations left open (source-only, not reproduced): `TranscribeLog.SetCallback` may be called after startup although `transcribe_log_set` is a startup-only call in native 0.x; a second `NativeStrings.AddStringArray` on the same instance would leak the first pin (no caller does); `Model.GetDevice()` returns `Index = -1` without documenting it; `Model.Tokenize` reports `NotImplemented` for a malformed vocab file too.
+
 ## Current state
 - Works for ASR and LangId with real local models on Linux x64 Vulkan.
 - Diarize/VAD/TURN wrappers implemented but not end-to-end tested with real role models.
 - ASR stream paths (`TranscribeStream`) are covered by native-free tests only. The local whisper model reports no streaming support.
-- Core library remains dependency-free; samples use `NAudio.Core` and publish as Native AOT binaries.
+- Core library remains dependency-free. Samples use `NAudio.Core`, plus `NAudio.SoundFile` in `Mp3OggSample`, and publish as Native AOT binaries.

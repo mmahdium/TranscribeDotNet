@@ -68,3 +68,7 @@ Problems encountered during implementation and how they were fixed.
 ## 16) Samples could not find the native library with `--artifact-dir`
 - **Problem:** The samples took `--artifact-dir`, but it only reached `transcribe_init_backends`. The loader resolves the library before that call and only looks at `TRANSCRIBE_LIBRARY`, `TRANSCRIBE_ARTIFACT_DIR` and the default probing paths, so the flag alone ended in `DllNotFoundException`.
 - **Fix:** Removed the flag. The samples call `InitBackends()` and the loader alone finds the library.
+
+## 17) Decoding audio from a non-seekable stream
+- **Problem:** An HTTP upload body or response stream cannot seek. `NAudio.Wave.WaveFileReader` throws `NotSupportedException` on it, and `NAudio.SoundFile.SoundFileReader` opens it but libsndfile rejects every container format (WAV, MP3, Ogg Vorbis, Opus).
+- **Fix:** None in the samples. Files decode from a seekable file stream; only raw PCM can be fed in as it arrives.
