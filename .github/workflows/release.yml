@@ -87,4 +87,9 @@ jobs:
           user: ${{ secrets.NUGET_USER }} # nuget.org profile name (NOT email)
 
       - name: Push packages to NuGet
-        run: dotnet nuget push "./artifacts/*.*nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for pkg in ./artifacts/*.nupkg ./artifacts/*.snupkg; do
+            dotnet nuget push "$pkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
