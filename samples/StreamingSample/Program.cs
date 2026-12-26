@@ -1,4 +1,5 @@
-﻿using NAudio.Wave;
+// Streaming ASR example: feed audio in chunks and observe committed/tentative text.
+using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using TranscribeDotNet;
 
@@ -41,33 +42,32 @@ try
 {
     using var stream = session.BeginStream(new RunOptions { Language = language });
 
-const int chunkSamples = 16000; // 1 second
-for (var offset = 0; offset < pcm.Length; offset += chunkSamples)
-{
-    var count = Math.Min(chunkSamples, pcm.Length - offset);
-    var update = stream.Feed(pcm.AsSpan(offset, count));
-    if (update.CommittedChanged || update.TentativeChanged)
+    const int chunkSamples = 16000; // 1 second
+    for (var offset = 0; offset < pcm.Length; offset += chunkSamples)
     {
-        var text = stream.GetText();
-        Console.Error.WriteLine($"[rev={update.Revision}] committed=\"{text.CommittedText}\" tentative=\"{text.TentativeText}\"");
+        var count = Math.Min(chunkSamples, pcm.Length - offset);
+        var update = stream.Feed(pcm.AsSpan(offset, count));
+        if (update.CommittedChanged || update.TentativeChanged)
+        {
+            var text = stream.GetText();
+            Console.Error.WriteLine($"[rev={update.Revision}] committed=\"{text.CommittedText}\" tentative=\"{text.TentativeText}\"");
+        }
     }
-}
 
     stream.FinalizeStream();
-    var finalText = stream.GetText();
-    Console.WriteLine(finalText.FullText);
+    Console.WriteLine(stream.GetText().FullText);
     return 0;
 }
 catch (TranscribeException ex) when (ex.Status == TranscribeStatus.NotImplemented)
 {
-    Console.Error.WriteLine($"Streaming is not supported for this model/backend: {ex.Message}");
+    // Not all model/backend combinations support streaming.
+    Console.Error.WriteLine($"Streaming not supported: {ex.Message}");
     Console.Error.WriteLine("Falling back to non-streaming run.");
-
-    var result = session.Run(pcm, new RunOptions { Language = language });
-    Console.WriteLine(result.Text);
+    Console.WriteLine(session.Run(pcm, new RunOptions { Language = language }).Text);
     return 0;
 }
 
+// transcribe.cpp expects 16 kHz mono float32 PCM in [-1, 1].
 static float[] ReadWav16kMono(string path)
 {
     using var reader = new WaveFileReader(path);

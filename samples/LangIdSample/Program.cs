@@ -1,4 +1,5 @@
-﻿using NAudio.Wave;
+// Language identification example: score audio against model language labels.
+using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using TranscribeDotNet;
 
@@ -46,6 +47,7 @@ foreach (var c in result.Candidates.Take(10))
     Console.WriteLine($"{c.Code}\t{c.Probability:F4}\t{c.Name}");
 return 0;
 
+// transcribe.cpp expects 16 kHz mono float32 PCM in [-1, 1].
 static float[] ReadWav16kMono(string path)
 {
     using var reader = new WaveFileReader(path);

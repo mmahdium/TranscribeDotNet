@@ -1,4 +1,5 @@
-﻿using NAudio.Wave;
+// Minimal ASR example: load a model, transcribe a WAV file, print text.
+using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using TranscribeDotNet;
 
@@ -48,6 +49,7 @@ var result = session.Run(pcm, new RunOptions
 Console.WriteLine(result.Text);
 return 0;
 
+// transcribe.cpp expects 16 kHz mono float32 PCM in [-1, 1].
 static float[] ReadWav16kMono(string path)
 {
     using var reader = new WaveFileReader(path);
