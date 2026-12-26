@@ -9,6 +9,19 @@ out="$(pwd)/src/TranscribeDotNet/Native/NativeMethods.g.cs"
 tmp_header="$(mktemp /tmp/transcribe-dotnet-bindgen-XXXXXX.h)"
 trap 'rm -f "$tmp_header"' EXIT
 
+abihash_file="$include_dir/transcribe.abihash"
+contract_cs="src/TranscribeDotNet/Native/NativeContract.cs"
+if [[ -f "$abihash_file" && -f "$contract_cs" ]]; then
+  abihash="$(tr -d '[:space:]' < "$abihash_file")"
+  expected_hash="$(sed -n 's/.*ExpectedHeaderHash = "\([^"]*\)".*/\1/p' "$contract_cs")"
+  if [[ -n "$expected_hash" && "$abihash" != "$expected_hash" ]]; then
+    echo "ERROR: transcribe.abihash ($abihash) != NativeContract.ExpectedHeaderHash ($expected_hash)." >&2
+    echo "Update NativeContract.ExpectedHeaderHash/ExpectedVersion for this ABI, then regenerate." >&2
+    exit 1
+  fi
+  echo "ABI hash OK: $abihash"
+fi
+
 cat > "$tmp_header" <<'H'
 #include "transcribe.h"
 #include "transcribe/langid.h"

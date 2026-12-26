@@ -41,6 +41,18 @@ For local development with a transcribe.cpp release bundle:
 export TRANSCRIBE_ARTIFACT_DIR=/path/to/transcribe-native-0.6.0-linux-x86_64-cpu-vulkan
 ```
 
+## Runtime NuGet package (Linux x64, Vulkan)
+
+Pack the runtime package from a transcribe.cpp native bundle (extracted release artifact):
+
+```bash
+dotnet pack src/TranscribeDotNet.Runtime.LinuxX64.Vulkan/TranscribeDotNet.Runtime.LinuxX64.Vulkan.csproj -c Release \
+  -p:NativeArtifactDir=/path/to/transcribe-native-linux-x86_64-cpu-vulkan \
+  -o ./artifacts
+```
+
+`NativeArtifactDir` can also come from `TRANSCRIBE_ARTIFACT_DIR`. The package puts native libs under `runtimes/linux-x64/native/` so normal .NET probing works without `TRANSCRIBE_ARTIFACT_DIR`.
+
 ## Logging
 
 Native transcribe.cpp/ggml logs go to stderr by default. You can disable them or route them:
@@ -62,7 +74,7 @@ using TranscribeDotNet;
 
 TranscribeRuntime.InitBackends(); // or InitBackends(artifactDir)
 
-using var model = Model.Load("/path/to/model.gguf");
+using var model = Model.Load("/path/to/model.gguf"); // or: new ModelOptions { DeviceIndex = 0 }
 using var session = model.CreateSession();
 
 float[] pcm = /* 16 kHz mono float32 samples in [-1, 1] */;

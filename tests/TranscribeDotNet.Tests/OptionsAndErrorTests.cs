@@ -3,6 +3,16 @@ namespace TranscribeDotNet.Tests;
 public class OptionsAndErrorTests
 {
     [Fact]
+    public void ModelOptions_Defaults_AreStable()
+    {
+        var o = new ModelOptions();
+        Assert.Equal(TranscribeBackend.Auto, o.Backend);
+        Assert.Null(o.DeviceIndex);
+        Assert.False(o.NoMmap);
+        Assert.False(o.MetadataOnly);
+    }
+
+    [Fact]
     public void RunOptions_Defaults_AreStable()
     {
         var o = new RunOptions();
@@ -18,6 +28,14 @@ public class OptionsAndErrorTests
         Assert.Equal(-1, o.SpeculativeDrafts);
         Assert.Null(o.Vocabulary);
         Assert.Equal(default, o.CancellationToken);
+    }
+
+    [Fact]
+    public void Model_Load_RejectsNegativeDeviceIndex()
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Model.Load("model.gguf", new ModelOptions { DeviceIndex = -1 }));
+        Assert.Contains("DeviceIndex", ex.Message);
     }
 
     [Fact]

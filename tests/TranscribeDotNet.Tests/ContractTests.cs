@@ -60,4 +60,52 @@ public class ContractTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void ValidateContractFile_RejectsMissingVersion()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"header_hash":"bbf5386cbd965136"}""");
+            var ex = Assert.Throws<DllNotFoundException>(() => NativeContract.ValidateContractFile(path));
+            Assert.Contains("missing required 'version'", ex.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ValidateContractFile_RejectsMissingHeaderHash()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"version":"0.6.0"}""");
+            var ex = Assert.Throws<DllNotFoundException>(() => NativeContract.ValidateContractFile(path));
+            Assert.Contains("missing required 'header_hash'", ex.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ValidateContractFile_RejectsMalformedJson()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "{not json");
+            var ex = Assert.Throws<DllNotFoundException>(() => NativeContract.ValidateContractFile(path));
+            Assert.Contains("not valid JSON", ex.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

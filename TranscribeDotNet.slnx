@@ -5,6 +5,7 @@
     <Project Path="samples/TranscribeSample/TranscribeSample.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/TranscribeDotNet.Runtime.LinuxX64.Vulkan/TranscribeDotNet.Runtime.LinuxX64.Vulkan.csproj" />
     <Project Path="src/TranscribeDotNet/TranscribeDotNet.csproj" />
   </Folder>
   <Folder Name="/tests/">

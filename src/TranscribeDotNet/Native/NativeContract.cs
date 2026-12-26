@@ -26,18 +26,28 @@ internal static class NativeContract
 
     internal static void ValidateContractFile(string contractPath)
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(contractPath));
-        var root = doc.RootElement;
-
-        if (root.TryGetProperty("version", out var versionEl))
+        JsonDocument doc;
+        try
         {
+            doc = JsonDocument.Parse(File.ReadAllText(contractPath));
+        }
+        catch (JsonException ex)
+        {
+            throw new DllNotFoundException($"Native contract '{contractPath}' is not valid JSON: {ex.Message}");
+        }
+
+        using (doc)
+        {
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("version", out var versionEl) || versionEl.ValueKind != JsonValueKind.String)
+                throw new DllNotFoundException($"Native contract '{contractPath}' is missing required 'version'.");
             var version = versionEl.GetString();
             if (!string.Equals(NormalizeVersion(version), NormalizeVersion(ExpectedVersion), StringComparison.Ordinal))
                 throw new DllNotFoundException($"Native contract version mismatch in '{contractPath}': expected {ExpectedVersion}, found '{version}'.");
-        }
 
-        if (root.TryGetProperty("header_hash", out var hashEl))
-        {
+            if (!root.TryGetProperty("header_hash", out var hashEl) || hashEl.ValueKind != JsonValueKind.String)
+                throw new DllNotFoundException($"Native contract '{contractPath}' is missing required 'header_hash'.");
             var hash = hashEl.GetString();
             if (!string.Equals(hash, ExpectedHeaderHash, StringComparison.OrdinalIgnoreCase))
                 throw new DllNotFoundException($"Native contract header_hash mismatch in '{contractPath}': expected {ExpectedHeaderHash}, found '{hash}'. This binding was generated for a different transcribe.cpp ABI.");

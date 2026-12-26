@@ -32,6 +32,8 @@ public sealed unsafe class Model : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         options ??= new ModelOptions();
+        if (options.DeviceIndex is < 0)
+            throw new ArgumentOutOfRangeException(nameof(options), options.DeviceIndex, "DeviceIndex must be null or >= 0.");
 
         var pathPtr = Interop.StringToUtf8(path);
         try
@@ -41,6 +43,13 @@ public sealed unsafe class Model : IDisposable
             p.backend = (transcribe_backend_request)options.Backend;
             p.no_mmap = (byte)(options.NoMmap ? 1 : 0);
             p.metadata_only = (byte)(options.MetadataOnly ? 1 : 0);
+            if (options.DeviceIndex is { } deviceIndex)
+            {
+                var device = NativeMethods.transcribe_device_get(deviceIndex);
+                if (device is null)
+                    throw new ArgumentException($"No compute device at index {deviceIndex}. Call TranscribeRuntime.InitBackends() and inspect TranscribeRuntime.GetDevices().", nameof(options));
+                p.device = device;
+            }
 
             transcribe_model* model = null;
             var st = Interop.ToStatus(NativeMethods.transcribe_model_load_file((sbyte*)pathPtr, &p, &model));

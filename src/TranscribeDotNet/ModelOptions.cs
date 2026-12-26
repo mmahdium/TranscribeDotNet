@@ -3,6 +3,10 @@ namespace TranscribeDotNet;
 public sealed class ModelOptions
 {
     public TranscribeBackend Backend { get; set; } = TranscribeBackend.Auto;
+
+    /// <summary>Compute device index from <see cref="TranscribeRuntime.GetDevices()"/>. Null uses the library default.</summary>
+    public int? DeviceIndex { get; set; }
+
     public bool NoMmap { get; set; }
     public bool MetadataOnly { get; set; }
 }
