@@ -1,9 +1,8 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +27,25 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/TranscribeDotNet/TranscribeDotNet.csproj | head -1)"
+          if [ -z "$base" ]; then
+            echo "Could not read <Version> from src/TranscribeDotNet/TranscribeDotNet.csproj" >&2
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "release" ]; then
+            tag="${{ github.event.release.tag_name }}"
+            version="${tag#v}"
+          else
+            version="${base}-dev.${GITHUB_SHA::7}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
       - name: Download native runtime bundle
         shell: bash
         run: |
@@ -45,9 +63,11 @@ jobs:
 
       - name: Pack
         run: |
-          dotnet pack src/TranscribeDotNet/TranscribeDotNet.csproj -c Release -o ./artifacts
+          dotnet pack src/TranscribeDotNet/TranscribeDotNet.csproj -c Release -o ./artifacts \
+            -p:Version=${{ steps.version.outputs.version }}
           dotnet pack src/TranscribeDotNet.Runtime.LinuxX64.Vulkan/TranscribeDotNet.Runtime.LinuxX64.Vulkan.csproj -c Release \
             -p:NativeArtifactDir="$NATIVE_ARTIFACT_DIR" \
+            -p:Version=${{ steps.version.outputs.version }} \
             -o ./artifacts
 
       - name: NuGet login (OIDC)

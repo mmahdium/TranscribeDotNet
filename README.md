@@ -10,22 +10,17 @@ The managed package exposes a small, typed API over the native `libtranscribe` l
 - Platform tested first: Linux x64 (Vulkan build)
 - v1 API: ASR (run/batch/streaming), language ID, diarization, VAD, turn detection
 
-## Install (NuGet, future)
+## Install
 
 ```bash
 dotnet add package TranscribeDotNet
+dotnet add package TranscribeDotNet.Runtime.LinuxX64.Vulkan # Linux x64 (CPU+Vulkan) native runtime
 ```
 
-Native runtime packages will follow the standard .NET RID layout (for example `TranscribeDotNet.Runtime.LinuxX64.Vulkan`) and place binaries under:
+- [TranscribeDotNet on NuGet](https://www.nuget.org/packages/TranscribeDotNet)
+- [TranscribeDotNet.Runtime.LinuxX64.Vulkan on NuGet](https://www.nuget.org/packages/TranscribeDotNet.Runtime.LinuxX64.Vulkan) (native `libtranscribe` + `ggml` for Linux x64)
 
-```text
-runtimes/linux-x64/native/
-  libtranscribe.so
-  libggml*.so
-  contract.json
-```
-
-You can also provide the native library yourself (see below).
+The runtime package places native libraries under `runtimes/linux-x64/native/` so normal .NET probing works without `TRANSCRIBE_ARTIFACT_DIR`. You can also provide the native library yourself (see below).
 
 ## Native library
 
