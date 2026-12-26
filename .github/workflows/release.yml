@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NATIVE_BUNDLE_URL: https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-linux-x86_64-cpu-vulkan.tar.gz
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Required for NuGet trusted publishing (OIDC)
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Download native runtime bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/transcribe-native.tar.gz "$NATIVE_BUNDLE_URL"
+          mkdir -p /tmp/transcribe-native
+          tar -xzf /tmp/transcribe-native.tar.gz -C /tmp/transcribe-native
+          native_dir="$(find /tmp/transcribe-native -type f -name 'libtranscribe.so' -printf '%h\n' -quit)"
+          if [ -z "$native_dir" ]; then
+            echo "libtranscribe.so not found in extracted bundle" >&2
+            exit 1
+          fi
+          echo "NATIVE_ARTIFACT_DIR=$native_dir" >> "$GITHUB_ENV"
+          echo "Using native artifact dir: $native_dir"
+
+      - name: Pack
+        run: |
+          dotnet pack src/TranscribeDotNet/TranscribeDotNet.csproj -c Release -o ./artifacts
+          dotnet pack src/TranscribeDotNet.Runtime.LinuxX64.Vulkan/TranscribeDotNet.Runtime.LinuxX64.Vulkan.csproj -c Release \
+            -p:NativeArtifactDir="$NATIVE_ARTIFACT_DIR" \
+            -o ./artifacts
+
+      - name: NuGet login (OIDC)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }} # nuget.org profile name (NOT email)
+
+      - name: Push packages to NuGet
+        run: dotnet nuget push ./artifacts/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
