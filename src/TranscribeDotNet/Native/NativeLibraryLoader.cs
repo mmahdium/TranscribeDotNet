@@ -25,6 +25,7 @@ internal static class NativeLibraryLoader
         {
             var full = Path.GetFullPath(explicitLib);
             NativeContract.ValidateLibraryPath(full);
+            PreloadSiblings(Path.GetDirectoryName(full));
             if (NativeLibrary.TryLoad(full, out var h))
             {
                 ValidateLoadedVersion(h, full);
@@ -38,7 +39,8 @@ internal static class NativeLibraryLoader
         {
             var dir = Path.GetFullPath(artifactDir);
             NativeContract.ValidateArtifactDir(dir);
-            var handle = TryLoadFromArtifactDir(dir);
+            PreloadSiblings(dir);
+            var handle = TryLoadFromDir(dir);
             if (handle != IntPtr.Zero)
             {
                 ValidateLoadedVersion(handle, dir);
@@ -49,12 +51,15 @@ internal static class NativeLibraryLoader
 
         if (NativeLibrary.TryLoad(libraryName, assembly, searchPath, out var defaultHandle))
         {
+            // NuGet runtime packages place ggml libs next to libtranscribe under runtimes/<rid>/native/.
+            PreloadSiblings(AppContext.BaseDirectory);
             ValidateLoadedVersion(defaultHandle, libraryName);
             return defaultHandle;
         }
 
         // Fallback: look for a native bundle directory next to the app/base dir.
         var baseDir = AppContext.BaseDirectory;
+        PreloadSiblings(baseDir);
         var candidate = Path.Combine(baseDir, LibraryFileName());
         if (File.Exists(candidate))
             NativeContract.ValidateLibraryPath(candidate);
@@ -67,20 +72,31 @@ internal static class NativeLibraryLoader
         return IntPtr.Zero;
     }
 
-    private static IntPtr TryLoadFromArtifactDir(string dir)
+    private static IntPtr TryLoadFromDir(string dir)
     {
-        if (!Directory.Exists(dir))
-            return IntPtr.Zero;
-
-        // Preload ggml backends/libs when present so libtranscribe can resolve siblings.
-        foreach (var dep in Directory.EnumerateFiles(dir, "libggml*.so*").OrderBy(p => p, StringComparer.Ordinal))
-            NativeLibrary.TryLoad(dep, out _);
-
         var lib = Path.Combine(dir, LibraryFileName());
         if (NativeLibrary.TryLoad(lib, out var handle))
             return handle;
-
         return IntPtr.Zero;
+    }
+
+    private static void PreloadSiblings(string? dir)
+    {
+        if (string.IsNullOrEmpty(dir)) return;
+        PreloadGgmlFromDir(dir);
+        var runtimes = Path.Combine(dir, "runtimes");
+        if (Directory.Exists(runtimes))
+        {
+            foreach (var so in Directory.EnumerateFiles(runtimes, "libggml*.so*").OrderBy(p => p, StringComparer.Ordinal))
+                NativeLibrary.TryLoad(so, out _);
+        }
+    }
+
+    private static void PreloadGgmlFromDir(string dir)
+    {
+        if (!Directory.Exists(dir)) return;
+        foreach (var dep in Directory.EnumerateFiles(dir, "libggml*.so*").OrderBy(p => p, StringComparer.Ordinal))
+            NativeLibrary.TryLoad(dep, out _);
     }
 
     private static unsafe void ValidateLoadedVersion(IntPtr handle, string source)
