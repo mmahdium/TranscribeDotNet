@@ -14,7 +14,7 @@ public class ApiSmokeTests
     [Fact]
     public void Roles_AreFlags()
     {
-        var roles = TranscribeRoles.Asr | TranscribeRoles.LangId;
+        const TranscribeRoles roles = TranscribeRoles.Asr | TranscribeRoles.LangId;
         Assert.True(roles.HasFlag(TranscribeRoles.Asr));
         Assert.True(roles.HasFlag(TranscribeRoles.LangId));
         Assert.False(roles.HasFlag(TranscribeRoles.Vad));

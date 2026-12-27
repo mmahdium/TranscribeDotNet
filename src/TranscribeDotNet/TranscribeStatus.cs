@@ -24,5 +24,5 @@ public enum TranscribeStatus
     OutputTruncated = 18,
     OutputRepetition = 19,
     UnsupportedRole = 20,
-    InputTooShort = 21,
+    InputTooShort = 21
 }

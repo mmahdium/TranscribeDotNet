@@ -11,13 +11,13 @@ public enum TranscribeLogLevel
     Warn = 2,
     Error = 3,
     Debug = 4,
-    Continuation = 5,
+    Continuation = 5
 }
 
 /// <summary>Controls native transcribe.cpp/ggml logging.</summary>
 public static unsafe class TranscribeLog
 {
-    private static readonly Lock _gate = new();
+    private static readonly Lock Gate = new();
     private static Action<TranscribeLogLevel, string>? _callback;
 
     /// <summary>
@@ -28,7 +28,7 @@ public static unsafe class TranscribeLog
     /// </summary>
     public static void SetCallback(Action<TranscribeLogLevel, string>? callback)
     {
-        lock (_gate)
+        lock (Gate)
         {
             _callback = callback;
             if (callback is null)
@@ -44,18 +44,18 @@ public static unsafe class TranscribeLog
     /// <summary>Disables native logging.</summary>
     public static void Disable() => SetCallback(null);
 
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnLog(transcribe_log_level level, sbyte* msg, void* userData)
     {
         Action<TranscribeLogLevel, string>? callback;
-        lock (_gate)
+        lock (Gate)
             callback = _callback;
 
         if (callback is null) return;
 
         try
         {
-            callback((TranscribeLogLevel)level, Interop.PtrToStringUTF8(msg));
+            callback((TranscribeLogLevel)level, Interop.PtrToStringUtf8(msg));
         }
         catch
         {

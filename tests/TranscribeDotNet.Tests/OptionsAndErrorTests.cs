@@ -30,7 +30,7 @@ public class OptionsAndErrorTests
         Assert.Equal(-1, o.SpeculativeDrafts);
         Assert.Null(o.Vocabulary);
         Assert.Null(o.Extension);
-        Assert.Equal(default, o.CancellationToken);
+        Assert.Equal(CancellationToken.None, o.CancellationToken);
     }
 
     [Fact]
@@ -112,7 +112,8 @@ public class OptionsAndErrorTests
     public void BatchResult_ReportsSuccessOnlyForOk()
     {
         var ok = new BatchResult(0, TranscribeStatus.Ok, MakeTranscript("ok"), null);
-        var bad = new BatchResult(1, TranscribeStatus.InvalidArgument, null, new TranscribeException(TranscribeStatus.InvalidArgument, "bad"));
+        var bad = new BatchResult(1, TranscribeStatus.InvalidArgument, null,
+            new TranscribeException(TranscribeStatus.InvalidArgument, "bad"));
 
         Assert.True(ok.IsSuccess);
         Assert.False(bad.IsSuccess);
@@ -128,7 +129,7 @@ public class OptionsAndErrorTests
         Words = [],
         Tokens = [],
         SpeakerSegments = [],
-        Timings = new TranscribeTimings(0, 0, 0, 0),
+        Timings = new TranscribeTimings(0, 0, 0, 0)
     };
 
     [Fact]

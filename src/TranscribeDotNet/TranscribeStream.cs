@@ -18,14 +18,57 @@ public sealed unsafe class TranscribeStream : IDisposable
 
     public TranscribeStreamState State
     {
-        get { ThrowIfDisposed(); return (TranscribeStreamState)NativeMethods.transcribe_stream_get_state(_session.Handle); }
+        get
+        {
+            ThrowIfDisposed();
+            return (TranscribeStreamState)NativeMethods.transcribe_stream_get_state(_session.Handle);
+        }
     }
 
-    public int Revision { get { ThrowIfDisposed(); return NativeMethods.transcribe_stream_revision(_session.Handle); } }
-    public int CommittedSegments { get { ThrowIfDisposed(); return NativeMethods.transcribe_stream_n_committed_segments(_session.Handle); } }
-    public int CommittedWords { get { ThrowIfDisposed(); return NativeMethods.transcribe_stream_n_committed_words(_session.Handle); } }
-    public int CommittedTokens { get { ThrowIfDisposed(); return NativeMethods.transcribe_stream_n_committed_tokens(_session.Handle); } }
-    public TranscribeStatus LastStatus { get { ThrowIfDisposed(); return Interop.ToStatus(NativeMethods.transcribe_stream_last_status(_session.Handle)); } }
+    public int Revision
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NativeMethods.transcribe_stream_revision(_session.Handle);
+        }
+    }
+
+    public int CommittedSegments
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NativeMethods.transcribe_stream_n_committed_segments(_session.Handle);
+        }
+    }
+
+    public int CommittedWords
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NativeMethods.transcribe_stream_n_committed_words(_session.Handle);
+        }
+    }
+
+    public int CommittedTokens
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NativeMethods.transcribe_stream_n_committed_tokens(_session.Handle);
+        }
+    }
+
+    public TranscribeStatus LastStatus
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return Interop.ToStatus(NativeMethods.transcribe_stream_last_status(_session.Handle));
+        }
+    }
 
     public StreamUpdate Feed(ReadOnlySpan<float> pcm)
     {
@@ -37,7 +80,8 @@ public sealed unsafe class TranscribeStream : IDisposable
             {
                 transcribe_stream_update update;
                 NativeMethods.transcribe_stream_update_init(&update);
-                var st = Interop.ToStatus(NativeMethods.transcribe_stream_feed(_session.Handle, p, pcm.Length, &update));
+                var st = Interop.ToStatus(
+                    NativeMethods.transcribe_stream_feed(_session.Handle, p, pcm.Length, &update));
                 if (st != TranscribeStatus.Ok)
                     Interop.Check(st, "stream feed");
                 return ToUpdate(update);
@@ -69,6 +113,7 @@ public sealed unsafe class TranscribeStream : IDisposable
                 ReleaseLeaseOnce();
                 Interop.Check(st, "stream finalize");
             }
+
             ReleaseLeaseOnce();
             return ToUpdate(update);
         }
@@ -92,11 +137,11 @@ public sealed unsafe class TranscribeStream : IDisposable
         var st = Interop.ToStatus(NativeMethods.transcribe_stream_get_text(_session.Handle, &text));
         Interop.Check(st, "stream get text");
         return new StreamText(
-            Interop.PtrToStringUTF8(text.full_text),
+            Interop.PtrToStringUtf8(text.full_text),
             text.full_text_bytes,
-            Interop.PtrToStringUTF8(text.committed_text),
+            Interop.PtrToStringUtf8(text.committed_text),
             text.committed_text_bytes,
-            Interop.PtrToStringUTF8(text.tentative_text),
+            Interop.PtrToStringUtf8(text.tentative_text),
             text.tentative_text_bytes,
             text.raw_tentative_start_bytes);
     }
@@ -128,7 +173,8 @@ public sealed unsafe class TranscribeStream : IDisposable
     }
 
     private static StreamUpdate ToUpdate(transcribe_stream_update u) =>
-        new(u.result_changed != 0, u.is_final != 0, u.revision, u.input_received_ms, u.audio_committed_ms, u.buffered_ms, u.committed_changed != 0, u.tentative_changed != 0);
+        new(u.result_changed != 0, u.is_final != 0, u.revision, u.input_received_ms, u.audio_committed_ms,
+            u.buffered_ms, u.committed_changed != 0, u.tentative_changed != 0);
 
     // Session.Dispose frees the native session, so every call goes through its throwing handle.
     private void ThrowIfDisposed()
@@ -153,9 +199,12 @@ public sealed unsafe class TranscribeStream : IDisposable
                 if (!_session.IsDisposed && _leaseReleased == 0)
                     NativeMethods.transcribe_stream_reset(_session.Handle);
             }
-            catch { /* dispose must not throw */ }
+            catch
+            {
+                /* dispose must not throw */
+            }
+
             ReleaseLeaseOnce();
         }
-        GC.SuppressFinalize(this);
     }
 }

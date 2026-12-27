@@ -115,14 +115,21 @@ public class ContractTests
     {
         var dir = Path.Combine(Path.GetTempPath(), "tdn-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
-        try { NativeContract.ValidateArtifactDir(dir); }
-        finally { Directory.Delete(dir); }
+        try
+        {
+            NativeContract.ValidateArtifactDir(dir);
+        }
+        finally
+        {
+            Directory.Delete(dir);
+        }
     }
 
     [Fact]
     public void ValidateLibraryPath_NoContract_IsNoOp()
     {
-        NativeContract.ValidateLibraryPath(Path.Combine(Path.GetTempPath(), "tdn-" + Guid.NewGuid().ToString("N"), "libtranscribe.so"));
+        NativeContract.ValidateLibraryPath(Path.Combine(Path.GetTempPath(), "tdn-" + Guid.NewGuid().ToString("N"),
+            "libtranscribe.so"));
     }
 
     [Fact]
@@ -152,13 +159,13 @@ public class ContractTests
     {
         using var strings = new NativeStrings();
         const string text = "héllo → 世界";
-        Assert.Equal(text, Interop.PtrToStringUTF8(strings.AddString(text)));
+        Assert.Equal(text, Interop.PtrToStringUtf8(strings.AddString(text)));
         Assert.True(strings.AddString(null) is null);
 
         var array = strings.AddStringArray(["a", "ü"], out var count);
         Assert.Equal(2, count);
-        Assert.Equal("a", Interop.PtrToStringUTF8(array[0]));
-        Assert.Equal("ü", Interop.PtrToStringUTF8(array[1]));
+        Assert.Equal("a", Interop.PtrToStringUtf8(array[0]));
+        Assert.Equal("ü", Interop.PtrToStringUtf8(array[1]));
         Assert.True(strings.AddStringArray([], out count) is null);
         Assert.Equal(0, count);
         Assert.True(strings.AddStringArray(null, out count) is null);
@@ -172,14 +179,15 @@ public class ContractTests
         var ptr = Interop.StringToUtf8(text);
         try
         {
-            Assert.Equal(text, Interop.PtrToStringUTF8((sbyte*)ptr));
-            Assert.Equal(text, Interop.PtrToNullableStringUTF8((sbyte*)ptr));
+            Assert.Equal(text, Interop.PtrToStringUtf8((sbyte*)ptr));
+            Assert.Equal(text, Interop.PtrToNullableStringUtf8((sbyte*)ptr));
         }
         finally
         {
             Interop.FreeUtf8(ptr);
         }
-        Assert.Equal(string.Empty, Interop.PtrToStringUTF8(null));
-        Assert.Null(Interop.PtrToNullableStringUTF8(null));
+
+        Assert.Equal(string.Empty, Interop.PtrToStringUtf8(null));
+        Assert.Null(Interop.PtrToNullableStringUtf8(null));
     }
 }

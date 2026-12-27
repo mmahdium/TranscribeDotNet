@@ -1,5 +1,6 @@
 // Transcribes any audio or video file that ffmpeg can decode and prints the text.
 // ffmpeg must be on PATH.
+
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using TranscribeDotNet;
@@ -39,13 +40,13 @@ using var model = Model.Load(modelPath);
 Console.Error.WriteLine($"model: arch={model.Arch} variant={model.Variant} backend={model.BackendName}");
 
 using var session = model.CreateSession();
-var result = session.Run(await Read16kMonoAsync(inputPath), new RunOptions { Language = language });
+var result = session.Run(await Read16KMonoAsync(inputPath), new RunOptions { Language = language });
 Console.WriteLine(result.Text);
 return 0;
 
 static bool IsOnPath(string name)
 {
-    string file = OperatingSystem.IsWindows() ? name + ".exe" : name;
+    var file = OperatingSystem.IsWindows() ? name + ".exe" : name;
     return (Environment.GetEnvironmentVariable("PATH") ?? "")
         .Split(Path.PathSeparator)
         .Any(dir => File.Exists(Path.Combine(dir, file)));
@@ -53,20 +54,21 @@ static bool IsOnPath(string name)
 
 // ffmpeg writes the audio track to stdout as 16 kHz mono f32le PCM, whatever the container or codec.
 // transcribe.cpp takes that PCM in [-1, 1].
-static async Task<float[]> Read16kMonoAsync(string path)
+static async Task<float[]> Read16KMonoAsync(string path)
 {
     var start = new ProcessStartInfo("ffmpeg")
     {
         UseShellExecute = false,
         RedirectStandardOutput = true,
-        RedirectStandardError = true,
+        RedirectStandardError = true
     };
-    foreach (string arg in new[] { "-nostdin", "-v", "error", "-i", path, "-ar", "16000", "-ac", "1", "-f", "f32le", "pipe:1" })
+    foreach (var arg in new[]
+                 { "-nostdin", "-v", "error", "-i", path, "-ar", "16000", "-ac", "1", "-f", "f32le", "pipe:1" })
         start.ArgumentList.Add(arg);
 
     using var ffmpeg = Process.Start(start) ?? throw new InvalidOperationException("ffmpeg did not start.");
     // Read stderr while stdout is still streaming, or a full stderr pipe blocks ffmpeg.
-    Task<string> errors = ffmpeg.StandardError.ReadToEndAsync();
+    var errors = ffmpeg.StandardError.ReadToEndAsync();
     using var raw = new MemoryStream();
     await ffmpeg.StandardOutput.BaseStream.CopyToAsync(raw);
     await ffmpeg.WaitForExitAsync();

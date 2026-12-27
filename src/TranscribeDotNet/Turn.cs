@@ -48,7 +48,8 @@ public sealed unsafe class TurnSession : IDisposable
         var st = Interop.ToStatus(NativeMethods.transcribe_turn_session_init(model.Handle, &p, &session));
         Interop.Check(st, "create turn session");
         if (session is null)
-            throw new TranscribeException(TranscribeStatus.Backend, "create turn session failed: native returned null.");
+            throw new TranscribeException(TranscribeStatus.Backend,
+                "create turn session failed: native returned null.");
         return new TurnSession(model, session);
     }
 
@@ -59,10 +60,12 @@ public sealed unsafe class TurnSession : IDisposable
         NativeMethods.transcribe_turn_info_init(&info);
         var st = Interop.ToStatus(NativeMethods.transcribe_turn_get_info(_model.Handle, &info));
         Interop.Check(st, "turn info");
-        return new TurnInfo(info.sample_rate, info.max_audio_ms, info.frame_samples, info.has_speech != 0, info.threshold);
+        return new TurnInfo(info.sample_rate, info.max_audio_ms, info.frame_samples, info.has_speech != 0,
+            info.threshold);
     }
 
-    public TurnResult Run(ReadOnlySpan<float> pcm, TurnOptions? options = null, CancellationToken cancellationToken = default)
+    public TurnResult Run(ReadOnlySpan<float> pcm, TurnOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         options ??= new TurnOptions();
@@ -127,7 +130,11 @@ public sealed unsafe class TurnSession : IDisposable
         }
     }
 
-    public void ResetStream() { ThrowIfDisposed(); NativeMethods.transcribe_turn_stream_reset(_session); }
+    public void ResetStream()
+    {
+        ThrowIfDisposed();
+        NativeMethods.transcribe_turn_stream_reset(_session);
+    }
 
     public TranscribeTimings GetTimings()
     {
@@ -162,7 +169,8 @@ public sealed unsafe class TurnSession : IDisposable
                 speech = new ReadOnlySpan<float>(p, r.n_speech_probs).ToArray();
         }
 
-        return new TurnResult(r.p, r.ended != 0, r.n_probs, r.first_frame, probs, r.n_speech_probs, r.speech_first_frame, speech);
+        return new TurnResult(r.p, r.ended != 0, r.n_probs, r.first_frame, probs, r.n_speech_probs,
+            r.speech_first_frame, speech);
     }
 
     private static transcribe_turn_params BuildParams(TurnOptions options)
@@ -178,7 +186,8 @@ public sealed unsafe class TurnSession : IDisposable
         ClearAbort();
         if (!token.CanBeCanceled) return;
         _abortHandle = GCHandle.Alloc(token);
-        NativeMethods.transcribe_turn_set_abort_callback(_session, &Interop.AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
+        NativeMethods.transcribe_turn_set_abort_callback(_session, &Interop.AbortCallback,
+            (void*)GCHandle.ToIntPtr(_abortHandle));
     }
 
     private void ClearAbort()
@@ -203,6 +212,5 @@ public sealed unsafe class TurnSession : IDisposable
                 _session = null;
             }
         }
-        GC.SuppressFinalize(this);
     }
 }

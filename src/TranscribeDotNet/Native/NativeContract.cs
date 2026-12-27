@@ -44,13 +44,15 @@ internal static class NativeContract
                 throw new DllNotFoundException($"Native contract '{contractPath}' is missing required 'version'.");
             var version = versionEl.GetString();
             if (!string.Equals(NormalizeVersion(version), NormalizeVersion(ExpectedVersion), StringComparison.Ordinal))
-                throw new DllNotFoundException($"Native contract version mismatch in '{contractPath}': expected {ExpectedVersion}, found '{version}'.");
+                throw new DllNotFoundException(
+                    $"Native contract version mismatch in '{contractPath}': expected {ExpectedVersion}, found '{version}'.");
 
             if (!root.TryGetProperty("header_hash", out var hashEl) || hashEl.ValueKind != JsonValueKind.String)
                 throw new DllNotFoundException($"Native contract '{contractPath}' is missing required 'header_hash'.");
             var hash = hashEl.GetString();
             if (!string.Equals(hash, ExpectedHeaderHash, StringComparison.OrdinalIgnoreCase))
-                throw new DllNotFoundException($"Native contract header_hash mismatch in '{contractPath}': expected {ExpectedHeaderHash}, found '{hash}'. This binding was generated for a different transcribe.cpp ABI.");
+                throw new DllNotFoundException(
+                    $"Native contract header_hash mismatch in '{contractPath}': expected {ExpectedHeaderHash}, found '{hash}'. This binding was generated for a different transcribe.cpp ABI.");
         }
     }
 

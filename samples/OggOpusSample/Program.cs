@@ -1,4 +1,5 @@
 // Transcribes an Ogg Vorbis or Opus file and prints the text.
+
 using NAudio.SoundFile;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -33,13 +34,13 @@ using var model = Model.Load(modelPath);
 Console.Error.WriteLine($"model: arch={model.Arch} variant={model.Variant} backend={model.BackendName}");
 
 using var session = model.CreateSession();
-var result = session.Run(Read16kMono(audioPath), new RunOptions { Language = language });
+var result = session.Run(Read16KMono(audioPath), new RunOptions { Language = language });
 Console.WriteLine(result.Text);
 return 0;
 
 // SoundFileReader decodes through the system libsndfile, which must be built with libvorbis and libopus.
 // It yields float samples; transcribe.cpp takes 16 kHz mono float32 PCM in [-1, 1].
-static float[] Read16kMono(string path)
+static float[] Read16KMono(string path)
 {
     using var reader = new SoundFileReader(path);
     ISampleProvider samples = reader;
@@ -56,5 +57,5 @@ static float[] Read16kMono(string path)
     int read;
     while ((read = samples.Read(buffer.AsSpan())) > 0)
         pcm.AddRange(buffer.AsSpan(0, read));
-    return pcm.ToArray();
+    return [.. pcm];
 }

@@ -1,5 +1,3 @@
-using TranscribeDotNet;
-
 namespace TranscribeDotNet.Tests;
 
 // Lifecycle tests build handles with no native memory behind them, so every path below must
@@ -17,7 +15,7 @@ public class LifecycleTests
         model.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => model.EnterCompute("busy"));
-        Assert.Throws<ObjectDisposedException>(() => model.EnterStreamCompute());
+        Assert.Throws<ObjectDisposedException>(model.EnterStreamCompute);
         Assert.Throws<ObjectDisposedException>(() => model.AcquireStreamLease(NewSession(model)));
     }
 
@@ -76,7 +74,8 @@ public class LifecycleTests
         var run = session.RunAsync(new float[1]);
         await Task.Delay(50);
         var dispose = Task.Run(session.Dispose);
-        Assert.True(SpinWait.SpinUntil(() => session.IsDisposed, TimeSpan.FromSeconds(10))); // Dispose marks the session before it waits for the gate
+        Assert.True(SpinWait.SpinUntil(() => session.IsDisposed,
+            TimeSpan.FromSeconds(10))); // Dispose marks the session before it waits for the gate
 
         release.SetResult();
 
@@ -112,9 +111,9 @@ public class LifecycleTests
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => stream.State);
         Assert.Throws<ObjectDisposedException>(() => stream.Feed(ReadOnlySpan<float>.Empty));
-        Assert.Throws<ObjectDisposedException>(() => stream.GetText());
-        Assert.Throws<ObjectDisposedException>(() => stream.GetTranscript());
-        Assert.Throws<ObjectDisposedException>(() => stream.Reset());
+        Assert.Throws<ObjectDisposedException>(stream.GetText);
+        Assert.Throws<ObjectDisposedException>(stream.GetTranscript);
+        Assert.Throws<ObjectDisposedException>(stream.Reset);
 
         model.EnterCompute("busy");
         model.ExitCompute();
@@ -163,7 +162,7 @@ public class LifecycleTests
         var vad = new VadSession(model, null);
         var turn = new TurnSession(model, null);
 
-        Assert.Throws<TranscribeBusyException>(() => diarize.BeginStream());
+        Assert.Throws<TranscribeBusyException>(diarize.BeginStream);
         Assert.Throws<TranscribeBusyException>(() => diarize.Feed(ReadOnlySpan<float>.Empty));
         Assert.Throws<TranscribeBusyException>(() => diarize.Flush());
         Assert.Throws<TranscribeBusyException>(() => vad.Feed(ReadOnlySpan<float>.Empty));
@@ -177,7 +176,8 @@ public class LifecycleTests
     {
         var session = new LangIdSession(NewModelHandle(), null);
 
-        var ex = Assert.Throws<TranscribeException>(() => session.Run(ReadOnlySpan<float>.Empty, Array.Empty<string>()));
+        var ex = Assert.Throws<TranscribeException>(() =>
+            session.Run(ReadOnlySpan<float>.Empty, []));
         Assert.Equal(TranscribeStatus.InvalidArgument, ex.Status);
     }
 }

@@ -4,6 +4,7 @@ using TranscribeDotNet.Native;
 namespace TranscribeDotNet;
 
 public sealed record DiarizeInfo(int SampleRate, int MaxSpeakers, bool SupportsStreaming);
+
 public sealed record DiarizeResult(long ProcessedMs, IReadOnlyList<SpeakerSegment> Segments);
 
 /// <summary>Speaker diarization session for a DIARIZE model ("who spoke when").</summary>
@@ -33,7 +34,8 @@ public sealed unsafe class DiarizeSession : IDisposable
         var st = Interop.ToStatus(NativeMethods.transcribe_diarize_session_init(model.Handle, &p, &session));
         Interop.Check(st, "create diarize session");
         if (session is null)
-            throw new TranscribeException(TranscribeStatus.Backend, "create diarize session failed: native returned null.");
+            throw new TranscribeException(TranscribeStatus.Backend,
+                "create diarize session failed: native returned null.");
         return new DiarizeSession(model, session);
     }
 
@@ -104,7 +106,10 @@ public sealed unsafe class DiarizeSession : IDisposable
             var st = Interop.ToStatus(NativeMethods.transcribe_diarize_stream_begin(_session, &p));
             Interop.Check(st, "diarize stream begin");
         }
-        finally { _model.ExitCompute(); }
+        finally
+        {
+            _model.ExitCompute();
+        }
     }
 
     private static void ApplyDiarizeExtension(DiarizeExtension? ext, ref transcribe_diarize_params p,
@@ -169,7 +174,11 @@ public sealed unsafe class DiarizeSession : IDisposable
         }
     }
 
-    public void ResetStream() { ThrowIfDisposed(); NativeMethods.transcribe_diarize_stream_reset(_session); }
+    public void ResetStream()
+    {
+        ThrowIfDisposed();
+        NativeMethods.transcribe_diarize_stream_reset(_session);
+    }
 
     public TranscribeTimings GetTimings()
     {
@@ -207,7 +216,8 @@ public sealed unsafe class DiarizeSession : IDisposable
         ClearAbort();
         if (!token.CanBeCanceled) return;
         _abortHandle = GCHandle.Alloc(token);
-        NativeMethods.transcribe_diarize_set_abort_callback(_session, &Interop.AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
+        NativeMethods.transcribe_diarize_set_abort_callback(_session, &Interop.AbortCallback,
+            (void*)GCHandle.ToIntPtr(_abortHandle));
     }
 
     private void ClearAbort()
@@ -232,6 +242,5 @@ public sealed unsafe class DiarizeSession : IDisposable
                 _session = null;
             }
         }
-        GC.SuppressFinalize(this);
     }
 }

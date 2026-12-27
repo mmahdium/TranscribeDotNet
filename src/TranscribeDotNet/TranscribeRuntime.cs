@@ -6,14 +6,14 @@ namespace TranscribeDotNet;
 public static unsafe class TranscribeRuntime
 {
     /// <summary>Native library version string (MAJOR.MINOR.PATCH).</summary>
-    public static string Version => Interop.PtrToStringUTF8(NativeMethods.transcribe_version());
+    public static string Version => Interop.PtrToStringUtf8(NativeMethods.transcribe_version());
 
     /// <summary>Short git commit the native library was built from, or "unknown".</summary>
-    public static string VersionCommit => Interop.PtrToStringUTF8(NativeMethods.transcribe_version_commit());
+    public static string VersionCommit => Interop.PtrToStringUtf8(NativeMethods.transcribe_version_commit());
 
     /// <summary>Human-readable description of a native status code.</summary>
     public static string StatusString(TranscribeStatus status) =>
-        Interop.PtrToStringUTF8(NativeMethods.transcribe_status_string((int)status));
+        Interop.PtrToStringUtf8(NativeMethods.transcribe_status_string((int)status));
 
     /// <summary>Registers/loads available compute backends using the package-local default.</summary>
     public static void InitBackends()
@@ -57,15 +57,16 @@ public static unsafe class TranscribeRuntime
             if (st != TranscribeStatus.Ok) continue;
             devices.Add(new TranscribeDeviceInfo(
                 Index: i,
-                Name: Interop.PtrToStringUTF8(info.name),
-                Description: Interop.PtrToStringUTF8(info.description),
-                Kind: Interop.PtrToStringUTF8(info.kind),
-                DeviceId: Interop.PtrToNullableStringUTF8(info.device_id),
-                DeviceUuid: Interop.PtrToNullableStringUTF8(info.device_uuid),
+                Name: Interop.PtrToStringUtf8(info.name),
+                Description: Interop.PtrToStringUtf8(info.description),
+                Kind: Interop.PtrToStringUtf8(info.kind),
+                DeviceId: Interop.PtrToNullableStringUtf8(info.device_id),
+                DeviceUuid: Interop.PtrToNullableStringUtf8(info.device_uuid),
                 MemoryTotalBytes: info.memory_total,
                 MemoryFreeBytes: info.memory_free,
                 DeviceType: (TranscribeDeviceType)info.device_type));
         }
+
         return devices;
     }
 }
@@ -76,7 +77,7 @@ public enum TranscribeDeviceType
     Cpu = 0,
     Gpu = 1,
     IntegratedGpu = 2,
-    Accelerator = 3,
+    Accelerator = 3
 }
 
 /// <summary>Information about a registered compute device.</summary>

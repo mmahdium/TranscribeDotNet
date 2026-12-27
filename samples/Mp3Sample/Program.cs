@@ -1,4 +1,5 @@
 // Transcribes an MP3 file with a fully managed decoder and prints the text.
+
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using NLayer.NAudioSupport;
@@ -33,16 +34,16 @@ using var model = Model.Load(modelPath);
 Console.Error.WriteLine($"model: arch={model.Arch} variant={model.Variant} backend={model.BackendName}");
 
 using var session = model.CreateSession();
-var result = session.Run(Read16kMono(audioPath), new RunOptions { Language = language });
+var result = session.Run(Read16KMono(audioPath), new RunOptions { Language = language });
 Console.WriteLine(result.Text);
 return 0;
 
 // NLayer decodes MP3 in managed code, so this sample needs no system library beyond transcribe.cpp's.
 // transcribe.cpp takes 16 kHz mono float32 PCM in [-1, 1].
-static float[] Read16kMono(string path)
+static float[] Read16KMono(string path)
 {
     using var mp3 = new Mp3FileReaderBase(path, format => new Mp3FrameDecompressor(format));
-    ISampleProvider samples = mp3.ToSampleProvider();
+    var samples = mp3.ToSampleProvider();
     if (samples.WaveFormat.Channels == 2)
         samples = new StereoToMonoSampleProvider(samples) { LeftVolume = 0.5f, RightVolume = 0.5f };
 
@@ -54,5 +55,5 @@ static float[] Read16kMono(string path)
     int read;
     while ((read = samples.Read(buffer.AsSpan())) > 0)
         pcm.AddRange(buffer.AsSpan(0, read));
-    return pcm.ToArray();
+    return [.. pcm];
 }

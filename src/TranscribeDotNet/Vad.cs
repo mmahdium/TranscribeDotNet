@@ -16,7 +16,12 @@ public sealed class VadOptions
 }
 
 public sealed record VadSegment(long StartSample, long EndSample);
-public sealed record VadResult(int ProbabilityCount, long FirstFrame, IReadOnlyList<float> Probabilities, IReadOnlyList<VadSegment> Segments);
+
+public sealed record VadResult(
+    int ProbabilityCount,
+    long FirstFrame,
+    IReadOnlyList<float> Probabilities,
+    IReadOnlyList<VadSegment> Segments);
 
 /// <summary>Voice activity detection session for a VAD model.</summary>
 public sealed unsafe class VadSession : IDisposable
@@ -59,7 +64,8 @@ public sealed unsafe class VadSession : IDisposable
         return new VadInfo(info.sample_rate, info.frame_samples);
     }
 
-    public VadResult Run(ReadOnlySpan<float> pcm, VadOptions? options = null, CancellationToken cancellationToken = default)
+    public VadResult Run(ReadOnlySpan<float> pcm, VadOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         options ??= new VadOptions();
@@ -124,7 +130,11 @@ public sealed unsafe class VadSession : IDisposable
         }
     }
 
-    public void ResetStream() { ThrowIfDisposed(); NativeMethods.transcribe_vad_stream_reset(_session); }
+    public void ResetStream()
+    {
+        ThrowIfDisposed();
+        NativeMethods.transcribe_vad_stream_reset(_session);
+    }
 
     public TranscribeTimings GetTimings()
     {
@@ -163,6 +173,7 @@ public sealed unsafe class VadSession : IDisposable
                 if (sst != TranscribeStatus.Ok) continue;
                 list.Add(new VadSegment(seg.start_sample, seg.end_sample));
             }
+
             segments = list;
         }
 
@@ -187,7 +198,8 @@ public sealed unsafe class VadSession : IDisposable
         ClearAbort();
         if (!token.CanBeCanceled) return;
         _abortHandle = GCHandle.Alloc(token);
-        NativeMethods.transcribe_vad_set_abort_callback(_session, &Interop.AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
+        NativeMethods.transcribe_vad_set_abort_callback(_session, &Interop.AbortCallback,
+            (void*)GCHandle.ToIntPtr(_abortHandle));
     }
 
     private void ClearAbort()
@@ -212,6 +224,5 @@ public sealed unsafe class VadSession : IDisposable
                 _session = null;
             }
         }
-        GC.SuppressFinalize(this);
     }
 }

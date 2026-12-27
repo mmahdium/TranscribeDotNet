@@ -36,32 +36,35 @@ public sealed unsafe class LangIdSession : IDisposable
         var st = Interop.ToStatus(NativeMethods.transcribe_langid_session_init(model.Handle, &p, &session));
         Interop.Check(st, "create langid session");
         if (session is null)
-            throw new TranscribeException(TranscribeStatus.Backend, "create langid session failed: native returned null.");
+            throw new TranscribeException(TranscribeStatus.Backend,
+                "create langid session failed: native returned null.");
         return new LangIdSession(model, session);
     }
 
-    public LangIdResult Run(ReadOnlySpan<float> pcm, IReadOnlyList<string>? allowed = null, CancellationToken cancellationToken = default)
+    public LangIdResult Run(ReadOnlySpan<float> pcm, IReadOnlyList<string>? allowed = null,
+        CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         // Native reads a NULL list as "every label"; the binding contract rejects an explicit empty list.
         if (allowed is { Count: 0 })
-            throw new TranscribeException(TranscribeStatus.InvalidArgument, "langid run failed: 'allowed' is empty, pass null for every label (InvalidArgument).");
+            throw new TranscribeException(TranscribeStatus.InvalidArgument,
+                "langid run failed: 'allowed' is empty, pass null for every label (InvalidArgument).");
         _model.EnterCompute("A stream is active on this model; finish or reset it before langid run().");
         InstallAbort(cancellationToken);
         try
         {
             ThrowIfDisposed();
             fixed (float* pPcm = pcm)
-            using (var strings = new NativeStrings())
-            {
-                transcribe_langid_params p;
-                NativeMethods.transcribe_langid_params_init(&p);
-                p.allowed = strings.AddStringArray(allowed, out var nAllowed);
-                p.n_allowed = nAllowed;
-                var st = Interop.ToStatus(NativeMethods.transcribe_langid_run(_session, pPcm, pcm.Length, &p));
-                Interop.Check(st, "langid run");
-                return ReadResult();
-            }
+                using (var strings = new NativeStrings())
+                {
+                    transcribe_langid_params p;
+                    NativeMethods.transcribe_langid_params_init(&p);
+                    p.allowed = strings.AddStringArray(allowed, out var nAllowed);
+                    p.n_allowed = nAllowed;
+                    var st = Interop.ToStatus(NativeMethods.transcribe_langid_run(_session, pPcm, pcm.Length, &p));
+                    Interop.Check(st, "langid run");
+                    return ReadResult();
+                }
         }
         finally
         {
@@ -104,7 +107,8 @@ public sealed unsafe class LangIdSession : IDisposable
             NativeMethods.transcribe_langid_candidate_init(&c);
             var cst = Interop.ToStatus(NativeMethods.transcribe_langid_get_candidate(_session, i, &c));
             if (cst != TranscribeStatus.Ok) continue;
-            candidates.Add(new LangIdCandidate(c.index, Interop.PtrToStringUTF8(c.code), Interop.PtrToStringUTF8(c.name), c.p, c.logit));
+            candidates.Add(new LangIdCandidate(c.index, Interop.PtrToStringUtf8(c.code),
+                Interop.PtrToStringUtf8(c.name), c.p, c.logit));
         }
 
         return new LangIdResult(r.n_candidates, r.allowed_mass, candidates);
@@ -115,7 +119,8 @@ public sealed unsafe class LangIdSession : IDisposable
         ClearAbort();
         if (!token.CanBeCanceled) return;
         _abortHandle = GCHandle.Alloc(token);
-        NativeMethods.transcribe_langid_set_abort_callback(_session, &Interop.AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
+        NativeMethods.transcribe_langid_set_abort_callback(_session, &Interop.AbortCallback,
+            (void*)GCHandle.ToIntPtr(_abortHandle));
     }
 
     private void ClearAbort()
@@ -140,6 +145,5 @@ public sealed unsafe class LangIdSession : IDisposable
                 _session = null;
             }
         }
-        GC.SuppressFinalize(this);
     }
 }

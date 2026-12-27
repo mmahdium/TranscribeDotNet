@@ -1,4 +1,5 @@
 // Identifies the language of a WAV file and prints the scored candidates.
+
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using TranscribeDotNet;
@@ -33,9 +34,10 @@ Console.Error.WriteLine($"model: arch={model.Arch} variant={model.Variant} roles
 
 using var session = model.CreateLangIdSession();
 var info = session.GetInfo();
-Console.Error.WriteLine($"labels={info.LabelCount} sampleRate={info.SampleRate} minMs={info.MinAudioMs} maxMs={info.MaxAudioMs}");
+Console.Error.WriteLine(
+    $"labels={info.LabelCount} sampleRate={info.SampleRate} minMs={info.MinAudioMs} maxMs={info.MaxAudioMs}");
 
-var result = session.Run(ReadWav16kMono(audioPath), allowed: allowed);
+var result = session.Run(ReadWav16KMono(audioPath), allowed: allowed);
 
 Console.WriteLine($"allowed_mass={result.AllowedMass:F4}");
 foreach (var c in result.Candidates.Take(10))
@@ -43,10 +45,10 @@ foreach (var c in result.Candidates.Take(10))
 return 0;
 
 // transcribe.cpp takes 16 kHz mono float32 PCM in [-1, 1].
-static float[] ReadWav16kMono(string path)
+static float[] ReadWav16KMono(string path)
 {
     using var reader = new WaveFileReader(path);
-    ISampleProvider samples = reader.ToSampleProvider();
+    var samples = reader.ToSampleProvider();
     if (samples.WaveFormat.Channels == 2)
         samples = new StereoToMonoSampleProvider(samples) { LeftVolume = 0.5f, RightVolume = 0.5f };
     else if (samples.WaveFormat.Channels != 1)
@@ -60,5 +62,5 @@ static float[] ReadWav16kMono(string path)
     int read;
     while ((read = samples.Read(buffer.AsSpan())) > 0)
         pcm.AddRange(buffer.AsSpan(0, read));
-    return pcm.ToArray();
+    return [.. pcm];
 }

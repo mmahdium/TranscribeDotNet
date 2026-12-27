@@ -1,4 +1,5 @@
 // Streams a WAV file into a transcription stream one second at a time and prints the text as it commits.
+
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using TranscribeDotNet;
@@ -37,13 +38,14 @@ try
 {
     using var stream = session.BeginStream(new RunOptions { Language = language });
 
-    foreach (var chunk in ReadChunks16kMono(audioPath))
+    foreach (var chunk in ReadChunks16KMono(audioPath))
     {
         var update = stream.Feed(chunk);
         if (update.CommittedChanged || update.TentativeChanged)
         {
             var text = stream.GetText();
-            Console.Error.WriteLine($"[rev={update.Revision}] committed=\"{text.CommittedText}\" tentative=\"{text.TentativeText}\"");
+            Console.Error.WriteLine(
+                $"[rev={update.Revision}] committed=\"{text.CommittedText}\" tentative=\"{text.TentativeText}\"");
         }
     }
 
@@ -55,16 +57,16 @@ catch (TranscribeException ex) when (ex.Status == TranscribeStatus.NotImplemente
 {
     // Not all models support streaming: run the whole file instead.
     Console.Error.WriteLine($"Streaming not supported: {ex.Message}");
-    var pcm = ReadChunks16kMono(audioPath).SelectMany(chunk => chunk).ToArray();
+    var pcm = ReadChunks16KMono(audioPath).SelectMany(chunk => chunk).ToArray();
     Console.WriteLine(session.Run(pcm, new RunOptions { Language = language }).Text);
     return 0;
 }
 
 // Decodes a WAV file as 16 kHz mono float32 PCM in [-1, 1], one second per chunk.
-static IEnumerable<float[]> ReadChunks16kMono(string path)
+static IEnumerable<float[]> ReadChunks16KMono(string path)
 {
     using var reader = new WaveFileReader(path);
-    ISampleProvider samples = reader.ToSampleProvider();
+    var samples = reader.ToSampleProvider();
     if (samples.WaveFormat.Channels == 2)
         samples = new StereoToMonoSampleProvider(samples) { LeftVolume = 0.5f, RightVolume = 0.5f };
     else if (samples.WaveFormat.Channels != 1)

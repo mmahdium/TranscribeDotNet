@@ -6,13 +6,13 @@ namespace TranscribeDotNet;
 
 internal static unsafe class Interop
 {
-    public static string PtrToStringUTF8(sbyte* ptr)
+    public static string PtrToStringUtf8(sbyte* ptr)
     {
         if (ptr is null) return string.Empty;
         return Marshal.PtrToStringUTF8((IntPtr)ptr) ?? string.Empty;
     }
 
-    public static string? PtrToNullableStringUTF8(sbyte* ptr)
+    public static string? PtrToNullableStringUtf8(sbyte* ptr)
     {
         if (ptr is null) return null;
         var s = Marshal.PtrToStringUTF8((IntPtr)ptr);
@@ -34,31 +34,32 @@ internal static unsafe class Interop
     public static void Check(TranscribeStatus status, string context, Transcript? partial = null)
     {
         if (status == TranscribeStatus.Ok) return;
-        var native = PtrToStringUTF8(NativeMethods.transcribe_status_string((int)status));
-        var message = string.IsNullOrEmpty(native) ? $"{context} failed ({status})." : $"{context} failed: {native} ({status}).";
+        var native = PtrToStringUtf8(NativeMethods.transcribe_status_string((int)status));
+        var message = string.IsNullOrEmpty(native)
+            ? $"{context} failed ({status})."
+            : $"{context} failed: {native} ({status}).";
 
-        switch (status)
+        throw status switch
         {
-            case TranscribeStatus.Aborted:
-                throw new TranscribeAbortedException(message, partial);
-            case TranscribeStatus.OutputTruncated:
-            case TranscribeStatus.OutputRepetition:
-                throw new TranscribeOutputException(status, message, partial);
-            default:
-                throw new TranscribeException(status, message);
-        }
+            TranscribeStatus.Aborted => new TranscribeAbortedException(message, partial),
+            TranscribeStatus.OutputTruncated or TranscribeStatus.OutputRepetition =>
+                new TranscribeOutputException(status, message, partial),
+            _ => new TranscribeException(status, message),
+        };
     }
 
     public static TranscribeStatus ToStatus(transcribe_status status) => (TranscribeStatus)status;
 
     // userData is the boxed CancellationToken rooted by a session's InstallAbort. Native polls it on the run thread.
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     internal static byte AbortCallback(void* userData)
     {
         if (userData is null) return 0;
         try
         {
-            return GCHandle.FromIntPtr((IntPtr)userData).Target is CancellationToken { IsCancellationRequested: true } ? (byte)1 : (byte)0;
+            return GCHandle.FromIntPtr((IntPtr)userData).Target is CancellationToken { IsCancellationRequested: true }
+                ? (byte)1
+                : (byte)0;
         }
         catch
         {

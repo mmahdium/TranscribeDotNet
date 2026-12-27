@@ -4,7 +4,7 @@ namespace TranscribeDotNet.Native;
 
 internal sealed unsafe class NativeStrings : IDisposable
 {
-    private readonly List<IntPtr> _ptrs = new();
+    private readonly List<IntPtr> _ptrs = [];
     private GCHandle _arrayHandle;
 
     public sbyte* AddString(string? value)

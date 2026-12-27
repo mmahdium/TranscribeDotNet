@@ -31,6 +31,7 @@ internal static class NativeLibraryLoader
                 ValidateLoadedVersion(h, full);
                 return h;
             }
+
             throw new DllNotFoundException($"TRANSCRIBE_LIBRARY was set but could not be loaded: '{full}'.");
         }
 
@@ -46,7 +47,9 @@ internal static class NativeLibraryLoader
                 ValidateLoadedVersion(handle, dir);
                 return handle;
             }
-            throw new DllNotFoundException($"TRANSCRIBE_ARTIFACT_DIR was set but libtranscribe was not found/loadable in '{dir}'.");
+
+            throw new DllNotFoundException(
+                $"TRANSCRIBE_ARTIFACT_DIR was set but libtranscribe was not found/loadable in '{dir}'.");
         }
 
         if (NativeLibrary.TryLoad(libraryName, assembly, searchPath, out var defaultHandle))
@@ -87,7 +90,8 @@ internal static class NativeLibraryLoader
         var runtimes = Path.Combine(dir, "runtimes");
         if (Directory.Exists(runtimes))
         {
-            foreach (var so in Directory.EnumerateFiles(runtimes, "libggml*.so*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))
+            foreach (var so in Directory.EnumerateFiles(runtimes, "libggml*.so*", SearchOption.AllDirectories)
+                         .OrderBy(p => p, StringComparer.Ordinal))
                 NativeLibrary.TryLoad(so, out _);
         }
     }
@@ -105,11 +109,12 @@ internal static class NativeLibraryLoader
             return;
 
         var fn = (delegate* unmanaged[Cdecl]<sbyte*>)export;
-        var version = Interop.PtrToStringUTF8(fn());
+        var version = Interop.PtrToStringUtf8(fn());
         var actual = NativeContract.NormalizeVersion(version);
         var expected = NativeContract.NormalizeVersion(NativeContract.ExpectedVersion);
         if (!string.Equals(actual, expected, StringComparison.Ordinal))
-            throw new DllNotFoundException($"Native transcribe library version mismatch ({source}): expected {NativeContract.ExpectedVersion}, found '{version}'.");
+            throw new DllNotFoundException(
+                $"Native transcribe library version mismatch ({source}): expected {NativeContract.ExpectedVersion}, found '{version}'.");
     }
 
     private static string LibraryFileName()

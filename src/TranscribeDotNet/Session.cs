@@ -6,21 +6,35 @@ namespace TranscribeDotNet;
 /// <summary>A single-threaded ASR session bound to a <see cref="Model"/>.</summary>
 public sealed unsafe class Session : IDisposable
 {
-    private readonly Model _model;
     private transcribe_session* _session;
     private int _disposed;
     private GCHandle _abortHandle;
 
     internal Session(Model model, transcribe_session* session)
     {
-        _model = model;
+        Model = model;
         _session = session;
     }
 
-    public Model Model => _model;
+    public Model Model { get; }
 
-    public bool WasAborted { get { ThrowIfDisposed(); return NativeMethods.transcribe_was_aborted(_session) != 0; } }
-    public bool WasTruncated { get { ThrowIfDisposed(); return NativeMethods.transcribe_was_truncated(_session) != 0; } }
+    public bool WasAborted
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NativeMethods.transcribe_was_aborted(_session) != 0;
+        }
+    }
+
+    public bool WasTruncated
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NativeMethods.transcribe_was_truncated(_session) != 0;
+        }
+    }
 
     public SessionLimits GetLimits()
     {
@@ -48,7 +62,11 @@ public sealed unsafe class Session : IDisposable
         return new TranscribeTimings(t.load_ms, t.mel_ms, t.encode_ms, t.decode_ms);
     }
 
-    public void ResetTimings() { ThrowIfDisposed(); NativeMethods.transcribe_reset_timings(_session); }
+    public void ResetTimings()
+    {
+        ThrowIfDisposed();
+        NativeMethods.transcribe_reset_timings(_session);
+    }
 
     public IReadOnlyList<WhisperChunkTrace> GetWhisperChunkTraces()
     {
@@ -62,8 +80,10 @@ public sealed unsafe class Session : IDisposable
             NativeMethods.transcribe_whisper_chunk_trace_init(&t);
             var st = Interop.ToStatus(NativeMethods.transcribe_get_whisper_chunk_trace(_session, i, &t));
             Interop.Check(st, "get whisper chunk trace");
-            list.Add(new WhisperChunkTrace(t.t0_ms, t.t1_ms, t.temperature_used, t.compression_ratio, t.avg_logprob, t.no_speech_prob, t.no_speech_triggered != 0, t.n_fallbacks));
+            list.Add(new WhisperChunkTrace(t.t0_ms, t.t1_ms, t.temperature_used, t.compression_ratio, t.avg_logprob,
+                t.no_speech_prob, t.no_speech_triggered != 0, t.n_fallbacks));
         }
+
         return list;
     }
 
@@ -73,7 +93,7 @@ public sealed unsafe class Session : IDisposable
         ThrowIfDisposed();
         options ??= new RunOptions();
 
-        _model.EnterCompute("A stream is active on this model; finish or reset it before run().");
+        Model.EnterCompute("A stream is active on this model; finish or reset it before run().");
         try
         {
             ThrowIfDisposed(); // disposal may have completed while this call waited for the model gate
@@ -81,7 +101,7 @@ public sealed unsafe class Session : IDisposable
         }
         finally
         {
-            _model.ExitCompute();
+            Model.ExitCompute();
         }
     }
 
@@ -99,9 +119,10 @@ public sealed unsafe class Session : IDisposable
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(utterances);
         options ??= new RunOptions();
-        if (utterances.Count == 0) throw new ArgumentException("At least one utterance is required.", nameof(utterances));
+        if (utterances.Count == 0)
+            throw new ArgumentException("At least one utterance is required.", nameof(utterances));
 
-        _model.EnterCompute("A stream is active on this model; finish or reset it before runBatch().");
+        Model.EnterCompute("A stream is active on this model; finish or reset it before runBatch().");
         try
         {
             ThrowIfDisposed();
@@ -109,7 +130,7 @@ public sealed unsafe class Session : IDisposable
         }
         finally
         {
-            _model.ExitCompute();
+            Model.ExitCompute();
         }
     }
 
@@ -127,15 +148,15 @@ public sealed unsafe class Session : IDisposable
         ThrowIfDisposed();
         runOptions ??= new RunOptions();
         streamOptions ??= new StreamOptions();
-        _model.AcquireStreamLease(this);
+        Model.AcquireStreamLease(this);
         try
         {
             BeginStreamNative(runOptions, streamOptions);
-            return new TranscribeStream(_model, this);
+            return new TranscribeStream(Model, this);
         }
         catch
         {
-            _model.ReleaseStreamLease(this);
+            Model.ReleaseStreamLease(this);
             throw;
         }
     }
@@ -144,7 +165,11 @@ public sealed unsafe class Session : IDisposable
 
     internal transcribe_session* Handle
     {
-        get { ThrowIfDisposed(); return _session; }
+        get
+        {
+            ThrowIfDisposed();
+            return _session;
+        }
     }
 
     private Transcript RunCore(ReadOnlySpan<float> pcm, RunOptions options)
@@ -153,22 +178,23 @@ public sealed unsafe class Session : IDisposable
         try
         {
             fixed (float* pPcm = pcm)
-            using (var strings = new NativeStrings())
-            {
-                var runParams = BuildRunParams(options, strings);
-                transcribe_whisper_run_ext whisperExt = default;
-                GCHandle pinnedPromptTokens = default;
-                try
+                using (var strings = new NativeStrings())
                 {
-                    ApplyRunExtension(options.Extension, ref runParams, strings, &whisperExt, ref pinnedPromptTokens);
-                    var st = Interop.ToStatus(NativeMethods.transcribe_run(_session, pPcm, pcm.Length, &runParams));
-                    return HandleRunStatus(st, "run");
+                    var runParams = BuildRunParams(options, strings);
+                    transcribe_whisper_run_ext whisperExt = default;
+                    GCHandle pinnedPromptTokens = default;
+                    try
+                    {
+                        ApplyRunExtension(options.Extension, ref runParams, strings, &whisperExt,
+                            ref pinnedPromptTokens);
+                        var st = Interop.ToStatus(NativeMethods.transcribe_run(_session, pPcm, pcm.Length, &runParams));
+                        return HandleRunStatus(st, "run");
+                    }
+                    finally
+                    {
+                        if (pinnedPromptTokens.IsAllocated) pinnedPromptTokens.Free();
+                    }
                 }
-                finally
-                {
-                    if (pinnedPromptTokens.IsAllocated) pinnedPromptTokens.Free();
-                }
-            }
         }
         finally
         {
@@ -188,7 +214,8 @@ public sealed unsafe class Session : IDisposable
             {
                 for (var i = 0; i < utterances.Count; i++)
                 {
-                    var arr = utterances[i] ?? throw new ArgumentException($"Utterance {i} is null.", nameof(utterances));
+                    var arr = utterances[i] ??
+                              throw new ArgumentException($"Utterance {i} is null.", nameof(utterances));
                     handles[i] = GCHandle.Alloc(arr, GCHandleType.Pinned);
                     ptrs[i] = handles[i].AddrOfPinnedObject();
                     lengths[i] = arr.Length;
@@ -196,51 +223,63 @@ public sealed unsafe class Session : IDisposable
 
                 fixed (IntPtr* pPtrs = ptrs)
                 fixed (int* pLens = lengths)
-                using (var strings = new NativeStrings())
-                {
-                    var runParams = BuildRunParams(options, strings);
-                    transcribe_whisper_run_ext whisperExt = default;
-                    GCHandle pinnedPromptTokens = default;
-                    try
+                    using (var strings = new NativeStrings())
                     {
-                        ApplyRunExtension(options.Extension, ref runParams, strings, &whisperExt, ref pinnedPromptTokens);
-                        var st = Interop.ToStatus(NativeMethods.transcribe_run_batch(_session, (float**)pPtrs, pLens, utterances.Count, &runParams));
-                        // Whole-batch failure (not per-utterance): throw.
-                        if (st != TranscribeStatus.Ok && st != TranscribeStatus.Aborted)
-                            Interop.Check(st, "run batch");
-
-                        var n = NativeMethods.transcribe_batch_n_results(_session);
-                        var results = new List<BatchResult>(n);
-                        for (var i = 0; i < n; i++)
+                        var runParams = BuildRunParams(options, strings);
+                        transcribe_whisper_run_ext whisperExt = default;
+                        GCHandle pinnedPromptTokens = default;
+                        try
                         {
-                            var itemStatus = Interop.ToStatus(NativeMethods.transcribe_batch_status(_session, i));
-                            Transcript? transcript = null;
-                            if (itemStatus == TranscribeStatus.Ok || itemStatus == TranscribeStatus.Aborted ||
-                                itemStatus == TranscribeStatus.OutputTruncated || itemStatus == TranscribeStatus.OutputRepetition)
+                            ApplyRunExtension(options.Extension, ref runParams, strings, &whisperExt,
+                                ref pinnedPromptTokens);
+                            var st = Interop.ToStatus(NativeMethods.transcribe_run_batch(_session, (float**)pPtrs,
+                                pLens, utterances.Count, &runParams));
+                            // Whole-batch failure (not per-utterance): throw.
+                            if (st != TranscribeStatus.Ok && st != TranscribeStatus.Aborted)
+                                Interop.Check(st, "run batch");
+
+                            var n = NativeMethods.transcribe_batch_n_results(_session);
+                            var results = new List<BatchResult>(n);
+                            for (var i = 0; i < n; i++)
                             {
-                                transcript = ReadBatchTranscript(i);
+                                var itemStatus = Interop.ToStatus(NativeMethods.transcribe_batch_status(_session, i));
+                                Transcript? transcript = null;
+                                if (itemStatus == TranscribeStatus.Ok || itemStatus == TranscribeStatus.Aborted ||
+                                    itemStatus == TranscribeStatus.OutputTruncated ||
+                                    itemStatus == TranscribeStatus.OutputRepetition)
+                                {
+                                    transcript = ReadBatchTranscript(i);
+                                }
+
+                                TranscribeException? error = null;
+                                if (itemStatus != TranscribeStatus.Ok)
+                                {
+                                    try
+                                    {
+                                        Interop.Check(itemStatus, $"utterance {i}", transcript);
+                                    }
+                                    catch (TranscribeException ex)
+                                    {
+                                        error = ex;
+                                    }
+                                }
+
+                                results.Add(new BatchResult(i, itemStatus, transcript, error));
                             }
 
-                            TranscribeException? error = null;
-                            if (itemStatus != TranscribeStatus.Ok)
-                            {
-                                try { Interop.Check(itemStatus, $"utterance {i}", transcript); }
-                                catch (TranscribeException ex) { error = ex; }
-                            }
-                            results.Add(new BatchResult(i, itemStatus, transcript, error));
+                            return results;
                         }
-                        return results;
+                        finally
+                        {
+                            if (pinnedPromptTokens.IsAllocated) pinnedPromptTokens.Free();
+                        }
                     }
-                    finally
-                    {
-                        if (pinnedPromptTokens.IsAllocated) pinnedPromptTokens.Free();
-                    }
-                }
             }
             finally
             {
                 for (var i = 0; i < handles.Length; i++)
-                    if (handles[i].IsAllocated) handles[i].Free();
+                    if (handles[i].IsAllocated)
+                        handles[i].Free();
             }
         }
         finally
@@ -288,7 +327,7 @@ public sealed unsafe class Session : IDisposable
     internal void EndStream()
     {
         ClearAbort();
-        _model.ReleaseStreamLease(this);
+        Model.ReleaseStreamLease(this);
     }
 
     private Transcript HandleRunStatus(TranscribeStatus st, string context)
@@ -296,7 +335,8 @@ public sealed unsafe class Session : IDisposable
         if (st == TranscribeStatus.Ok)
             return ReadTranscript();
 
-        if (st == TranscribeStatus.Aborted || st == TranscribeStatus.OutputTruncated || st == TranscribeStatus.OutputRepetition)
+        if (st == TranscribeStatus.Aborted || st == TranscribeStatus.OutputTruncated ||
+            st == TranscribeStatus.OutputRepetition)
         {
             var partial = ReadTranscriptSafe();
             Interop.Check(st, context, partial);
@@ -313,24 +353,31 @@ public sealed unsafe class Session : IDisposable
         var tokens = ReadTokens();
         var speakers = ReadSpeakerSegments();
         var timings = ReadTimings();
-        var lang = Interop.PtrToNullableStringUTF8(NativeMethods.transcribe_detected_language(_session));
+        var lang = Interop.PtrToNullableStringUtf8(NativeMethods.transcribe_detected_language(_session));
         return new Transcript
         {
-            Text = Interop.PtrToStringUTF8(NativeMethods.transcribe_full_text(_session)),
-            RawText = Interop.PtrToStringUTF8(NativeMethods.transcribe_raw_text(_session)),
+            Text = Interop.PtrToStringUtf8(NativeMethods.transcribe_full_text(_session)),
+            RawText = Interop.PtrToStringUtf8(NativeMethods.transcribe_raw_text(_session)),
             DetectedLanguage = lang,
             TimestampKind = (TranscribeTimestampKind)NativeMethods.transcribe_returned_timestamp_kind(_session),
             Segments = segments,
             Words = words,
             Tokens = tokens,
             SpeakerSegments = speakers,
-            Timings = timings,
+            Timings = timings
         };
     }
 
     private Transcript? ReadTranscriptSafe()
     {
-        try { return ReadTranscript(); } catch { return null; }
+        try
+        {
+            return ReadTranscript();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private Transcript ReadBatchTranscript(int i)
@@ -339,20 +386,22 @@ public sealed unsafe class Session : IDisposable
         var words = ReadBatchWords(i);
         var tokens = ReadBatchTokens(i);
         var speakers = ReadBatchSpeakerSegments(i);
-        transcribe_timings t; NativeMethods.transcribe_timings_init(&t);
+        transcribe_timings t;
+        NativeMethods.transcribe_timings_init(&t);
         NativeMethods.transcribe_batch_get_timings(_session, i, &t);
-        var lang = Interop.PtrToNullableStringUTF8(NativeMethods.transcribe_batch_detected_language(_session, i));
+        var lang = Interop.PtrToNullableStringUtf8(NativeMethods.transcribe_batch_detected_language(_session, i));
         return new Transcript
         {
-            Text = Interop.PtrToStringUTF8(NativeMethods.transcribe_batch_full_text(_session, i)),
-            RawText = Interop.PtrToStringUTF8(NativeMethods.transcribe_batch_raw_text(_session, i)),
+            Text = Interop.PtrToStringUtf8(NativeMethods.transcribe_batch_full_text(_session, i)),
+            RawText = Interop.PtrToStringUtf8(NativeMethods.transcribe_batch_raw_text(_session, i)),
             DetectedLanguage = lang,
-            TimestampKind = (TranscribeTimestampKind)NativeMethods.transcribe_batch_returned_timestamp_kind(_session, i),
+            TimestampKind =
+                (TranscribeTimestampKind)NativeMethods.transcribe_batch_returned_timestamp_kind(_session, i),
             Segments = segments,
             Words = words,
             Tokens = tokens,
             SpeakerSegments = speakers,
-            Timings = new TranscribeTimings(t.load_ms, t.mel_ms, t.encode_ms, t.decode_ms),
+            Timings = new TranscribeTimings(t.load_ms, t.mel_ms, t.encode_ms, t.decode_ms)
         };
     }
 
@@ -362,10 +411,13 @@ public sealed unsafe class Session : IDisposable
         var list = new List<Segment>(Math.Max(0, n));
         for (var i = 0; i < n; i++)
         {
-            transcribe_segment row; NativeMethods.transcribe_segment_init(&row);
+            transcribe_segment row;
+            NativeMethods.transcribe_segment_init(&row);
             NativeMethods.transcribe_get_segment(_session, i, &row);
-            list.Add(new Segment(row.t0_ms, row.t1_ms, row.first_word, row.n_words, row.first_token, row.n_tokens, Interop.PtrToStringUTF8(row.text), row.speaker_id));
+            list.Add(new Segment(row.t0_ms, row.t1_ms, row.first_word, row.n_words, row.first_token, row.n_tokens,
+                Interop.PtrToStringUtf8(row.text), row.speaker_id));
         }
+
         return list;
     }
 
@@ -375,10 +427,13 @@ public sealed unsafe class Session : IDisposable
         var list = new List<Word>(Math.Max(0, n));
         for (var i = 0; i < n; i++)
         {
-            transcribe_word row; NativeMethods.transcribe_word_init(&row);
+            transcribe_word row;
+            NativeMethods.transcribe_word_init(&row);
             NativeMethods.transcribe_get_word(_session, i, &row);
-            list.Add(new Word(row.t0_ms, row.t1_ms, row.seg_index, row.first_token, row.n_tokens, Interop.PtrToStringUTF8(row.text)));
+            list.Add(new Word(row.t0_ms, row.t1_ms, row.seg_index, row.first_token, row.n_tokens,
+                Interop.PtrToStringUtf8(row.text)));
         }
+
         return list;
     }
 
@@ -388,10 +443,13 @@ public sealed unsafe class Session : IDisposable
         var list = new List<Token>(Math.Max(0, n));
         for (var i = 0; i < n; i++)
         {
-            transcribe_token row; NativeMethods.transcribe_token_init(&row);
+            transcribe_token row;
+            NativeMethods.transcribe_token_init(&row);
             NativeMethods.transcribe_get_token(_session, i, &row);
-            list.Add(new Token(row.id, row.p, row.t0_ms, row.t1_ms, row.seg_index, row.word_index, Interop.PtrToStringUTF8(row.text)));
+            list.Add(new Token(row.id, row.p, row.t0_ms, row.t1_ms, row.seg_index, row.word_index,
+                Interop.PtrToStringUtf8(row.text)));
         }
+
         return list;
     }
 
@@ -401,10 +459,12 @@ public sealed unsafe class Session : IDisposable
         var list = new List<SpeakerSegment>(Math.Max(0, n));
         for (var i = 0; i < n; i++)
         {
-            transcribe_speaker_segment row; NativeMethods.transcribe_speaker_segment_init(&row);
+            transcribe_speaker_segment row;
+            NativeMethods.transcribe_speaker_segment_init(&row);
             NativeMethods.transcribe_get_speaker_segment(_session, i, &row);
             list.Add(new SpeakerSegment(row.t0_ms, row.t1_ms, row.speaker_id, row.p));
         }
+
         return list;
     }
 
@@ -412,28 +472,62 @@ public sealed unsafe class Session : IDisposable
     {
         var n = NativeMethods.transcribe_batch_n_segments(_session, idx);
         var list = new List<Segment>(Math.Max(0, n));
-        for (var i = 0; i < n; i++) { transcribe_segment row; NativeMethods.transcribe_segment_init(&row); NativeMethods.transcribe_batch_get_segment(_session, idx, i, &row); list.Add(new Segment(row.t0_ms, row.t1_ms, row.first_word, row.n_words, row.first_token, row.n_tokens, Interop.PtrToStringUTF8(row.text), row.speaker_id)); }
+        for (var i = 0; i < n; i++)
+        {
+            transcribe_segment row;
+            NativeMethods.transcribe_segment_init(&row);
+            NativeMethods.transcribe_batch_get_segment(_session, idx, i, &row);
+            list.Add(new Segment(row.t0_ms, row.t1_ms, row.first_word, row.n_words, row.first_token, row.n_tokens,
+                Interop.PtrToStringUtf8(row.text), row.speaker_id));
+        }
+
         return list;
     }
+
     private IReadOnlyList<Word> ReadBatchWords(int idx)
     {
         var n = NativeMethods.transcribe_batch_n_words(_session, idx);
         var list = new List<Word>(Math.Max(0, n));
-        for (var i = 0; i < n; i++) { transcribe_word row; NativeMethods.transcribe_word_init(&row); NativeMethods.transcribe_batch_get_word(_session, idx, i, &row); list.Add(new Word(row.t0_ms, row.t1_ms, row.seg_index, row.first_token, row.n_tokens, Interop.PtrToStringUTF8(row.text))); }
+        for (var i = 0; i < n; i++)
+        {
+            transcribe_word row;
+            NativeMethods.transcribe_word_init(&row);
+            NativeMethods.transcribe_batch_get_word(_session, idx, i, &row);
+            list.Add(new Word(row.t0_ms, row.t1_ms, row.seg_index, row.first_token, row.n_tokens,
+                Interop.PtrToStringUtf8(row.text)));
+        }
+
         return list;
     }
+
     private IReadOnlyList<Token> ReadBatchTokens(int idx)
     {
         var n = NativeMethods.transcribe_batch_n_tokens(_session, idx);
         var list = new List<Token>(Math.Max(0, n));
-        for (var i = 0; i < n; i++) { transcribe_token row; NativeMethods.transcribe_token_init(&row); NativeMethods.transcribe_batch_get_token(_session, idx, i, &row); list.Add(new Token(row.id, row.p, row.t0_ms, row.t1_ms, row.seg_index, row.word_index, Interop.PtrToStringUTF8(row.text))); }
+        for (var i = 0; i < n; i++)
+        {
+            transcribe_token row;
+            NativeMethods.transcribe_token_init(&row);
+            NativeMethods.transcribe_batch_get_token(_session, idx, i, &row);
+            list.Add(new Token(row.id, row.p, row.t0_ms, row.t1_ms, row.seg_index, row.word_index,
+                Interop.PtrToStringUtf8(row.text)));
+        }
+
         return list;
     }
+
     private IReadOnlyList<SpeakerSegment> ReadBatchSpeakerSegments(int idx)
     {
         var n = NativeMethods.transcribe_batch_n_speaker_segments(_session, idx);
         var list = new List<SpeakerSegment>(Math.Max(0, n));
-        for (var i = 0; i < n; i++) { transcribe_speaker_segment row; NativeMethods.transcribe_speaker_segment_init(&row); NativeMethods.transcribe_batch_get_speaker_segment(_session, idx, i, &row); list.Add(new SpeakerSegment(row.t0_ms, row.t1_ms, row.speaker_id, row.p)); }
+        for (var i = 0; i < n; i++)
+        {
+            transcribe_speaker_segment row;
+            NativeMethods.transcribe_speaker_segment_init(&row);
+            NativeMethods.transcribe_batch_get_speaker_segment(_session, idx, i, &row);
+            list.Add(new SpeakerSegment(row.t0_ms, row.t1_ms, row.speaker_id, row.p));
+        }
+
         return list;
     }
 
@@ -459,7 +553,8 @@ public sealed unsafe class Session : IDisposable
         return p;
     }
 
-    private static void ApplyRunExtension(RunExtension? ext, ref transcribe_run_params p, NativeStrings strings, transcribe_whisper_run_ext* whisper, ref GCHandle pinnedPromptTokens)
+    private static void ApplyRunExtension(RunExtension? ext, ref transcribe_run_params p, NativeStrings strings,
+        transcribe_whisper_run_ext* whisper, ref GCHandle pinnedPromptTokens)
     {
         if (ext is null) return;
         if (ext is WhisperRunExtension w)
@@ -472,12 +567,15 @@ public sealed unsafe class Session : IDisposable
                 whisper->prompt_tokens = (int*)pinnedPromptTokens.AddrOfPinnedObject();
                 whisper->n_prompt_tokens = (nuint)pt.Length;
             }
+
             whisper->prompt_condition = (transcribe_whisper_prompt_condition)w.PromptCondition;
-            if (w.ConditionOnPrevTokens.HasValue) whisper->condition_on_prev_tokens = (byte)(w.ConditionOnPrevTokens.Value ? 1 : 0);
+            if (w.ConditionOnPrevTokens.HasValue)
+                whisper->condition_on_prev_tokens = (byte)(w.ConditionOnPrevTokens.Value ? 1 : 0);
             if (w.MaxPrevContextTokens.HasValue) whisper->max_prev_context_tokens = w.MaxPrevContextTokens.Value;
             if (w.Temperature.HasValue) whisper->temperature = w.Temperature.Value;
             if (w.TemperatureInc.HasValue) whisper->temperature_inc = w.TemperatureInc.Value;
-            if (w.CompressionRatioThreshold.HasValue) whisper->compression_ratio_thold = w.CompressionRatioThreshold.Value;
+            if (w.CompressionRatioThreshold.HasValue)
+                whisper->compression_ratio_thold = w.CompressionRatioThreshold.Value;
             if (w.LogprobThreshold.HasValue) whisper->logprob_thold = w.LogprobThreshold.Value;
             if (w.NoSpeechThreshold.HasValue) whisper->no_speech_thold = w.NoSpeechThreshold.Value;
             if (w.Seed.HasValue) whisper->seed = w.Seed.Value;
@@ -485,6 +583,7 @@ public sealed unsafe class Session : IDisposable
             p.family = &whisper->ext;
             return;
         }
+
         throw new NotSupportedException($"Run extension type '{ext.GetType().Name}' is not supported.");
     }
 
@@ -528,7 +627,8 @@ public sealed unsafe class Session : IDisposable
         ClearAbort();
         if (!token.CanBeCanceled) return;
         _abortHandle = GCHandle.Alloc(token);
-        NativeMethods.transcribe_set_abort_callback(_session, &Interop.AbortCallback, (void*)GCHandle.ToIntPtr(_abortHandle));
+        NativeMethods.transcribe_set_abort_callback(_session, &Interop.AbortCallback,
+            (void*)GCHandle.ToIntPtr(_abortHandle));
     }
 
     private void ClearAbort()
@@ -544,17 +644,16 @@ public sealed unsafe class Session : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        lock (_model.Gate) // waits for an in-flight run: freeing the native session under it crashes
+        lock (Model.Gate) // waits for an in-flight run: freeing the native session under it crashes
         {
             ClearAbort();
-            _model.ReleaseStreamLease(this); // ends a stream this session still holds
+            Model.ReleaseStreamLease(this); // ends a stream this session still holds
             if (_session is not null)
             {
                 NativeMethods.transcribe_session_free(_session);
                 _session = null;
             }
         }
-        GC.SuppressFinalize(this);
     }
 }
 

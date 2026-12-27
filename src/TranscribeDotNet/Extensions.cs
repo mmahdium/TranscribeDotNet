@@ -1,13 +1,30 @@
 namespace TranscribeDotNet;
 
-public abstract class RunExtension { private protected RunExtension() { } }
-public abstract class StreamExtension { private protected StreamExtension() { } }
-public abstract class DiarizeExtension { private protected DiarizeExtension() { } }
+public abstract class RunExtension
+{
+    private protected RunExtension()
+    {
+    }
+}
+
+public abstract class StreamExtension
+{
+    private protected StreamExtension()
+    {
+    }
+}
+
+public abstract class DiarizeExtension
+{
+    private protected DiarizeExtension()
+    {
+    }
+}
 
 public enum WhisperPromptCondition
 {
     FirstSegment = 0,
-    AllSegments = 1,
+    AllSegments = 1
 }
 
 /// <summary>Whisper-family run knobs (initial prompt, conditioning, temperature fallback). Null properties keep native defaults.</summary>
@@ -54,6 +71,7 @@ public sealed class VoxtralRealtimeStreamExtension : StreamExtension
 {
     /// <summary>Transcription delay in 12.5Hz tokens (80ms each). -1 = model default.</summary>
     public int NumDelayTokens { get; set; } = -1;
+
     /// <summary>Minimum ms between tentative partial decodes. -1 = family default, 0 = every feed.</summary>
     public int MinDecodeIntervalMs { get; set; } = -1;
 }
@@ -63,7 +81,7 @@ public enum SortformerPreset
     Default = 0,
     VeryHighLatency = 1,
     HighLatency = 2,
-    LowLatency = 3,
+    LowLatency = 3
 }
 
 /// <summary>Sortformer diarization operating point.</summary>
@@ -78,7 +96,7 @@ public enum Nemotron3DiarPreset
     VeryHighLatency = 1,
     LowLatency = 2,
     VeryLowLatency = 3,
-    UltraLowLatency = 4,
+    UltraLowLatency = 4
 }
 
 /// <summary>Nemotron-3 diarization operating point.</summary>
@@ -87,4 +105,12 @@ public sealed class Nemotron3DiarizeExtension : DiarizeExtension
     public Nemotron3DiarPreset Preset { get; set; } = Nemotron3DiarPreset.Default;
 }
 
-public sealed record WhisperChunkTrace(long T0Ms, long T1Ms, float TemperatureUsed, float CompressionRatio, float AvgLogprob, float NoSpeechProb, bool NoSpeechTriggered, int Fallbacks);
+public sealed record WhisperChunkTrace(
+    long T0Ms,
+    long T1Ms,
+    float TemperatureUsed,
+    float CompressionRatio,
+    float AvgLogprob,
+    float NoSpeechProb,
+    bool NoSpeechTriggered,
+    int Fallbacks);
