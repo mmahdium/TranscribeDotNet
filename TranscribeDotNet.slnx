@@ -1,7 +1,8 @@
 <Solution>
   <Folder Name="/samples/">
     <Project Path="samples/LangIdSample/LangIdSample.csproj" />
-    <Project Path="samples/Mp3OggSample/Mp3OggSample.csproj" />
+    <Project Path="samples/Mp3Sample/Mp3Sample.csproj" />
+    <Project Path="samples/OggOpusSample/OggOpusSample.csproj" />
     <Project Path="samples/StreamingSample/StreamingSample.csproj" />
     <Project Path="samples/TranscribeSample/TranscribeSample.csproj" />
   </Folder>

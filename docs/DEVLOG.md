@@ -60,7 +60,9 @@ Short implementation diary for `TranscribeDotNet`.
 
 ## 2026-12-27 Review and compressed audio sample
 - Strict review with the .NET skills: one shared abort callback in `Interop` replaces five copies, `Model` and `TranscribeLog` use `System.Threading.Lock`, unused usings and redundant project settings are gone. Checked afterwards: 38 unit tests, a native cancel after 1 s raises `TranscribeAbortedException` and the session runs again (managed and Native AOT), `System.Threading.Lock` keeps the reentrancy the old `Monitor` code relied on, and the Vulkan runtime pack still packs.
-- Added `Mp3OggSample` on `NAudio.SoundFile` (`SoundFileReader`, system libsndfile 1.2.2). The Native AOT binary transcribes local MP3, Ogg Vorbis and Opus conversions of the test WAV to the same text.
+- Added `OggOpusSample` on `NAudio.SoundFile` (`SoundFileReader`, system libsndfile 1.2.2) for Ogg Vorbis and Opus, and `Mp3Sample` on `NLayer.NAudioSupport` 3.1.1 for MP3 with a fully managed decoder. The Native AOT binaries transcribe local MP3, Ogg Vorbis and Opus conversions of the test WAV to the same text.
+- `LangIdSample` verified end to end as a Native AOT binary with the cached `lang-id-voxlingua107-ecapa-F16` (user authorized it on 2026-12-27): `en` scores 0.9998 of 107 labels, `--allowed en,fa,de` gives `allowed_mass` 0.9998, and an empty list is rejected with `InvalidArgument`.
+- `NLayer.NAudioSupport` compared with `NAudio.SoundFile`: same decode code and output, publishes as Native AOT, no system dependency, MP3 only, and its reader also needs a seekable stream. MP3 therefore has its own sample without libsndfile, and Ogg and Opus keep `NAudio.SoundFile`.
 - No HTTP upload streaming sample. `SoundFileReader(Stream)` takes a non-seekable stream, but libsndfile then fails to open every container format: WAV "No 'data' chunk marker", MP3 "Format not recognised", Ogg and Opus "Seek attempted on unseekable file type". `WaveFileReader` needs seek too. Only raw PCM can be streamed in as it arrives.
 - Reviewer observations left open (source-only, not reproduced): `TranscribeLog.SetCallback` may be called after startup although `transcribe_log_set` is a startup-only call in native 0.x; a second `NativeStrings.AddStringArray` on the same instance would leak the first pin (no caller does); `Model.GetDevice()` returns `Index = -1` without documenting it; `Model.Tokenize` reports `NotImplemented` for a malformed vocab file too.
 
@@ -68,4 +70,4 @@ Short implementation diary for `TranscribeDotNet`.
 - Works for ASR and LangId with real local models on Linux x64 Vulkan.
 - Diarize/VAD/TURN wrappers implemented but not end-to-end tested with real role models.
 - ASR stream paths (`TranscribeStream`) are covered by native-free tests only. The local whisper model reports no streaming support.
-- Core library remains dependency-free. Samples use `NAudio.Core`, plus `NAudio.SoundFile` in `Mp3OggSample`, and publish as Native AOT binaries.
+- Core library remains dependency-free. Samples use `NAudio.Core`, `NLayer.NAudioSupport` in `Mp3Sample` and `NAudio.SoundFile` in `OggOpusSample`, and publish as Native AOT binaries.

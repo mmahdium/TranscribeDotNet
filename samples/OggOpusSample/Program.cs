@@ -1,4 +1,4 @@
-// Transcribes an MP3, Ogg Vorbis or Opus file and prints the text.
+// Transcribes an Ogg Vorbis or Opus file and prints the text.
 using NAudio.SoundFile;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -6,7 +6,7 @@ using TranscribeDotNet;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: Mp3OggSample <model.gguf|model.bin> <audio.mp3|audio.ogg|audio.opus> [--lang <code>]");
+    Console.Error.WriteLine("Usage: OggOpusSample <model.gguf|model.bin> <audio.ogg|audio.opus> [--lang <code>]");
     return 2;
 }
 
@@ -37,8 +37,8 @@ var result = session.Run(Read16kMono(audioPath), new RunOptions { Language = lan
 Console.WriteLine(result.Text);
 return 0;
 
-// SoundFileReader decodes through the system libsndfile (1.1 or later for MP3) and yields float
-// samples. transcribe.cpp takes 16 kHz mono float32 PCM in [-1, 1].
+// SoundFileReader decodes through the system libsndfile, which must be built with libvorbis and libopus.
+// It yields float samples; transcribe.cpp takes 16 kHz mono float32 PCM in [-1, 1].
 static float[] Read16kMono(string path)
 {
     using var reader = new SoundFileReader(path);
