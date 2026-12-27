@@ -94,10 +94,11 @@ dotnet publish samples/TranscribeSample -c Release -r linux-x64
 | `TranscribeSample` | Transcribes a WAV file with `Session.Run`. |
 | `Mp3Sample` | Transcribes an MP3 file with a fully managed decoder (`NLayer`), so it needs no system library beyond transcribe.cpp's. |
 | `OggOpusSample` | Transcribes an Ogg Vorbis or Opus file. Decodes with `NAudio.SoundFile`, which wraps the system libsndfile. |
+| `FfmpegSample` | Transcribes any audio or video file that ffmpeg can decode, with no package of its own. It runs the host `ffmpeg` and reads 16 kHz mono PCM from its stdout. |
 | `StreamingSample` | Streams a WAV file into a `TranscribeStream` in one-second chunks and prints the committed and tentative text. Falls back to `Run` when the model cannot stream. |
 | `LangIdSample` | Identifies the language with a LANGID model and prints the scored candidates. `--allowed en,fa,de` restricts the decision to those labels. |
 
-The samples decode audio with NAudio and resample to 16 kHz mono. `OggOpusSample` needs the system libsndfile, built with Vorbis and Opus support. The loader finds the native library for all of them, so set `TRANSCRIBE_ARTIFACT_DIR` when you do not use a runtime package.
+The samples decode audio with NAudio and resample to 16 kHz mono, except `FfmpegSample`, which needs ffmpeg on PATH. `OggOpusSample` needs the system libsndfile, built with Vorbis and Opus support. The loader finds the native library for all of them, so set `TRANSCRIBE_ARTIFACT_DIR` when you do not use a runtime package.
 
 ## Logging
 

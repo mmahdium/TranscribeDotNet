@@ -31,6 +31,7 @@ Goals:
 - `samples/LangIdSample/` — language ID sample.
 - `samples/Mp3Sample/` — MP3 sample (`NLayer`, fully managed).
 - `samples/OggOpusSample/` — Ogg/Opus sample (`NAudio.SoundFile`, needs the system libsndfile).
+- `samples/FfmpegSample/` — any audio or video file, decoded by the host `ffmpeg` (reads 16 kHz mono PCM from its stdout).
 - `samples/Directory.Build.props` — shared sample settings, including `PublishAot` (samples publish as Native AOT binaries).
 - Samples may use third-party audio libs; the core library may not.
 - `tests/TranscribeDotNet.Tests/` — tests.
