@@ -114,7 +114,7 @@ Call it before `TranscribeRuntime.InitBackends()` or the first model load to inc
 
 ## Development
 
-Build, pack, release and binding regeneration notes are in [BUILD.md](BUILD.md).
+Build, pack, release and binding regeneration notes are in [BUILD.md](BUILD.md). Articles on how each part of the code works, what was checked against the native library and what is open are in [docs/](docs/README.md).
 
 ## License
 

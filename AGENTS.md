@@ -37,7 +37,7 @@ Goals:
 - `tests/TranscribeDotNet.Tests/` — tests.
 - `scripts/generate-bindings.sh` — regenerates `NativeMethods.g.cs` from transcribe.cpp headers.
 - `README.md`, `TODO.md`, `WIKI.md`, `LICENSE`.
-- `docs/DEVLOG.md` — implementation diary.
+- `docs/` — one article per topic, indexed in `docs/README.md`. Each article explains how its part works and lists what was checked against the native library and what is open.
 
 ## Upstream source of truth
 - Upstream repo clone: `/tmp/transcribe.cpp/` (transcribe.cpp source, headers, docs, examples, bindings).
@@ -105,4 +105,5 @@ Goals:
 - Keep `README.md`/`TODO.md` in sync when public capabilities change.
 - Regenerate bindings if header coverage changed.
 - Build + test.
+- Add what a real run showed, and any new limit, to the matching article in `docs/`.
 - Keep commits coherent (not too many tiny commits, not one giant dump).

@@ -33,7 +33,7 @@ Bindings are generated from the upstream `transcribe.cpp` headers with ClangShar
 
 ## Release checklist
 
-- Bump `<Version>` in both `.csproj` files (managed + runtime package).
+- Bump `<Version>` in all three `.csproj` files (managed + both runtime packages).
 - If the transcribe.cpp ABI changed: regenerate bindings, update `NativeContract.ExpectedVersion`/`ExpectedHeaderHash`, and update the native bundle URLs in `.github/workflows/release.yml`.
 - `dotnet build TranscribeDotNet.slnx -c Release && dotnet test TranscribeDotNet.slnx -c Release`
 - Smoke test with a real native bundle + model.
